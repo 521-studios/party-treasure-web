@@ -35,7 +35,7 @@ client-side for unidentified items.
 
 ## Dev
 ```bash
-npm install && npm run dev   # :5173, /api proxied to the staging edge
+npm install && npm run dev   # :5174, /api proxied to the staging edge
 npm test                     # node --test over src/**/*.test.js
 ```
 

@@ -16,7 +16,7 @@ bead 848p), which routes `/api/party/*` → party-treasure-api and
 
 ```bash
 npm install
-npm run dev      # :5173, proxies /api to the staging edge (see vite.config.js)
+npm run dev      # :5174, proxies /api to the staging edge (see vite.config.js)
 npm test         # node --test (pure logic; no DOM harness yet)
 npm run build
 ```
