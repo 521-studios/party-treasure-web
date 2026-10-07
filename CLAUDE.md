@@ -1,0 +1,46 @@
+# party-treasure-web
+
+Player + GM SPA for party-treasure-api, part of the 521 cluster. Sibling of
+`encounter-builder-web` — mirror its patterns when extending.
+
+## Layout
+```
+party-treasure-web/
+├── src/
+│   ├── api/            # client.js (/api/party/*, X-Access-Token + OAC body hash),
+│   │                   #   letsroll.js (/api/v1, cross-origin bearer), pfsrd2.js
+│   │                   #   (/api/pfsrd2 item lookups), party.js (treasure endpoints),
+│   │                   #   token.js, errors.js
+│   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
+│   ├── components/     # CampaignList, TreasureView
+│   ├── treasure.js     # pure display helpers (itemLabel, formatCurrency) — tested
+│   └── App.jsx         # loading → signin → campaign select → TreasureView
+├── terraform/          # SPA S3 bucket (app layer; infra-frontend owns the edge)
+├── scripts/            # upload-site.sh, invalidate.sh
+└── .github/workflows/  # ci.yml (build+test+tf+shellcheck), deploy.yml (guarded CD)
+```
+
+## Auth / API seam
+Every party-treasure call goes through `src/api/client.js`: bearer in
+`X-Access-Token` (OAC overwrites `Authorization`), and bodied requests set
+`x-amz-content-sha256` (OAC does not hash the body → Function URL 403s without it).
+lets-roll is cross-origin (`Authorization: Bearer`). GM vs player comes from the
+lets-roll game's `am_gm`.
+
+## Masking (do not reimplement)
+party-treasure-api strips a masked+unidentified item's identity server-side for
+non-GM viewers (name empty, only `mask_label`). The SPA renders what it receives —
+`itemLabel()` falls back to the mask label. Never hold or infer the real identity
+client-side for unidentified items.
+
+## Dev
+```bash
+npm install && npm run dev   # :5173, /api proxied to the staging edge
+npm test                     # node --test over src/**/*.test.js
+```
+
+## Conventions
+- `npm run build` + `npm test` clean; `terraform fmt`/`validate` clean; shellcheck clean.
+- All work via PR; staging deploys on merge to `main`, production is manual dispatch.
+- Keep pure logic (labels, currency, split math) in testable modules; keep
+  components thin.

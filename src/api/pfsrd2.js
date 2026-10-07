@@ -1,0 +1,70 @@
+// Client for pfsrd2-data-api (/api/pfsrd2/*) — public game data, same-origin
+// through the edge (the shared request() attaches X-Access-Token, which pfsrd2
+// ignores). Used to resolve item refs to full stat blocks for rendering.
+//
+// Note: pfsrd2 game_ids here are "Equipment:123" form — this is the id the API
+// looks entries up by, and exactly what a released item's ref stores so this view
+// can re-fetch the same item's full json.
+import { request, buildHeaders, bodyHash } from './client.js'
+import { getToken } from './token.js'
+import { config } from '../config.js'
+
+// pfsrd2 game ids look like "Equipment:123" — the colon is part of the id and
+// the API matches on the RAW colon (encoding it to %3A 404s). Encode everything
+// else but keep the colon, matching the pfsrd2-display harness.
+function gameIdPath(gameId) {
+  return encodeURIComponent(gameId).replace(/%3A/gi, ':')
+}
+
+// Item content types, shared by the item suggest/trait/facet queries.
+const ITEM_TYPES = ['equipment', 'weapons', 'armor', 'shields']
+
+export const pfsrd2 = {
+  // Autocomplete over items. filters = { traits, category, subcategory } from the
+  // library ItemSearch. Returns [{ game_id, name, type, level, edition, ... }].
+  suggestItems: (q, filters = {}, opts = {}) => {
+    const params = new URLSearchParams({ q })
+    for (const t of ITEM_TYPES) params.append('type', t)
+    if (filters.traits?.length) params.set('traits', filters.traits.join(','))
+    if (filters.category) params.set('category', filters.category)
+    if (filters.subcategory) params.set('subcategory', filters.subcategory)
+    if (filters.levelMin) params.set('level_min', filters.levelMin)
+    if (filters.levelMax) params.set('level_max', filters.levelMax)
+    return request('GET', `/api/pfsrd2/search/suggest/unified?${params.toString()}`, opts)
+  },
+  // Co-occurring trait typeahead for the ItemSearch trait filter, narrowed by the
+  // active facet (3rd arg { category, subcategory } from the library).
+  suggestItemTraits: (prefix, selected = [], context = {}, opts = {}) => {
+    const params = new URLSearchParams({ limit: '10' })
+    if (prefix) params.set('q', prefix)
+    for (const t of ITEM_TYPES) params.append('type', t)
+    for (const t of selected) params.append('trait', t)
+    if (context.category) params.set('category', context.category)
+    if (context.subcategory) params.set('subcategory', context.subcategory)
+    return request('GET', `/api/pfsrd2/search/traits?${params.toString()}`, opts)
+  },
+  // Category → subcategories map for the ItemSearch facet dropdowns.
+  loadItemFacets: async (opts = {}) => {
+    const params = new URLSearchParams()
+    for (const t of ITEM_TYPES) params.append('type', t)
+    const data = await request('GET', `/api/pfsrd2/search/facets?${params.toString()}`, opts)
+    return data.categories
+  },
+  // Full item/creature entry (with schema_version) for the display library's cards.
+  entryFull: (gameId, opts = {}) =>
+    request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full`, opts),
+
+  // For the library's applyItemEffect({ post }): a SIGNED raw POST that returns the
+  // raw Response (the library reads res.ok/json itself). Same OAC signing as request();
+  // the path (with raw-colon game_ids and a grade query) comes from the library.
+  applyItemPost: async (path, bodyStr, { tokenProvider = getToken, fetchImpl = fetch } = {}) => {
+    const token = await tokenProvider()
+    const headers = buildHeaders(token, { json: true })
+    headers['x-amz-content-sha256'] = await bodyHash(bodyStr)
+    return fetchImpl(`${config.apiBase}/api/pfsrd2${path}`, {
+      method: 'POST',
+      headers,
+      body: bodyStr,
+    })
+  },
+}
