@@ -1,5 +1,19 @@
 {
   "bots": {
     "gemini": false
+  },
+  "overlap_acknowledged": {
+    "api-seam-reviewer": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's auth/security check overlaps; api-seam-reviewer owns headers, the client seam and GM gating."
+    },
+    "treasure-trust-reviewer": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's security check overlaps; treasure-trust-reviewer owns masking and ledger amounts."
+    },
+    "silent-failure-hunter": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's null handling overlaps swallowed-error checks; silent-failure-hunter owns error paths."
+    }
   }
 }

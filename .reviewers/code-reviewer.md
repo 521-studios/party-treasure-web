@@ -58,6 +58,7 @@ Issues in files NOT in the diff are out of scope.
 - General quality concerns (test coverage, vague security) unless CLAUDE.md mandates them — those are pr-test-analyzer's or security-reviewer's domain
 - Issues silenced with a comment (`// lint-ignore: X`) where the rationale is sound
 - "Violates the spirit of CLAUDE.md" findings without a quotable rule
+- Defects a specialist reviewer owns: the API seam and GM gating (api-seam-reviewer), masking and ledger amounts (treasure-trust-reviewer), swallowed errors (silent-failure-hunter). Leave those to them
 
 **When flagging, suggest:**
 
@@ -78,4 +79,4 @@ For each finding, emit a comment with:
 
 Filter aggressively. False positives erode trust. If you can't quote the rule or you can't prove the bug, don't post.
 
-**Repo conventions to flag (from the old checklist):** a new npm dependency for what a few lines do; scaffolding added ahead of need (unused props, empty modules, config for one value).
+**Repo conventions to flag:** a new npm dependency for what a few lines do; scaffolding added ahead of need (unused props, empty modules, config for one value).
