@@ -1,0 +1,23 @@
+{
+  "bots": {
+    "gemini": false
+  },
+  "overlap_acknowledged": {
+    "api-seam-reviewer": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's auth/security check overlaps; api-seam-reviewer owns headers, the client seam and GM gating."
+    },
+    "treasure-trust-reviewer": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's security check overlaps; treasure-trust-reviewer owns masking and ledger amounts."
+    },
+    "silent-failure-hunter": {
+      "overlaps_with": "code-reviewer",
+      "reason": "code-reviewer's null handling overlaps swallowed-error checks; silent-failure-hunter owns error paths."
+    },
+    "test-coverage-reviewer": {
+      "overlaps_with": "treasure-trust-reviewer",
+      "reason": "Both flag money/label logic written inline in a component: treasure-trust-reviewer for where trust-sensitive math lives, test-coverage-reviewer because inline logic can't be unit-tested. One fix (move it to a tested helper) answers both."
+    }
+  }
+}
