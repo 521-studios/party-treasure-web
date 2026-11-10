@@ -12,6 +12,11 @@ import {
   cpToCoins,
   saleOfferCp,
   coinField,
+  signedField,
+  moveBody,
+  allocationRows,
+  isStaleReplay,
+  POOL,
 } from './treasure.js'
 
 test('itemLabel uses the name when present', () => {
@@ -157,4 +162,78 @@ test('coinField accepts blank or a whole number, rejects the rest', () => {
   assert.equal(coinField('-1'), null)
   assert.equal(coinField('1.5'), null)
   assert.equal(coinField('abc'), null)
+})
+
+test('signedField accepts a sign, rejects fractions and junk', () => {
+  assert.equal(signedField(''), 0)
+  assert.equal(signedField('-5'), -5)
+  assert.equal(signedField('7'), 7)
+  assert.equal(signedField('1.5'), null)
+  assert.equal(signedField('--1'), null)
+})
+
+test('moveBody shapes a split, assign and adjust; drops zero denominations', () => {
+  const coins = { pp: '', gp: '10', sp: '0', cp: '3' }
+  assert.deepEqual(moveBody({ kind: 'split', coins, among: ['CHARACTER#1', 'CHARACTER#2'], note: ' loot ' }, 'U1'), {
+    body: { kind: 'split', client_ulid: 'U1', coins: { gp: 10, cp: 3 }, among: ['CHARACTER#1', 'CHARACTER#2'], note: 'loot' },
+  })
+  assert.deepEqual(moveBody({ kind: 'assign', coins, to: 'CHARACTER#1' }, 'U2').body, {
+    kind: 'assign', client_ulid: 'U2', coins: { gp: 10, cp: 3 }, to: 'CHARACTER#1',
+  })
+  assert.deepEqual(moveBody({ kind: 'adjust', coins: { gp: '-4' }, owner: POOL }, 'U3').body, {
+    kind: 'adjust', client_ulid: 'U3', coins: { gp: -4 }, owner: POOL,
+  })
+})
+
+test('moveBody refuses what the API would 400', () => {
+  const none = { pp: '', gp: '0', sp: '', cp: '' }
+  assert.ok(moveBody({ kind: 'split', coins: none, among: ['CHARACTER#1'] }, 'U').error) // all zero
+  assert.ok(moveBody({ kind: 'split', coins: { gp: '-1' }, among: ['CHARACTER#1'] }, 'U').error) // negative split
+  assert.ok(moveBody({ kind: 'assign', coins: { gp: '-1' }, to: 'CHARACTER#1' }, 'U').error) // negative assign
+  assert.ok(moveBody({ kind: 'split', coins: { gp: '1' }, among: [] }, 'U').error)
+  assert.ok(moveBody({ kind: 'assign', coins: { gp: '1' } }, 'U').error)
+  assert.ok(moveBody({ kind: 'adjust', coins: { gp: '1' } }, 'U').error)
+  assert.ok(moveBody({ kind: 'bogus', coins: { gp: '1' } }, 'U').error)
+})
+
+test('allocationRows names the server allocations; an indivisible split is empty', () => {
+  const chars = [{ owner: 'CHARACTER#1', name: 'Ezren' }]
+  assert.deepEqual(
+    allocationRows({ allocations: [{ owner: POOL, coins: { gp: -2 } }, { owner: 'CHARACTER#1', coins: { gp: 2 } }] }, chars),
+    [
+      { owner: POOL, name: 'Party pool', coins: { gp: -2 } },
+      { owner: 'CHARACTER#1', name: 'Ezren', coins: { gp: 2 } },
+    ],
+  )
+  assert.deepEqual(allocationRows({ kind: 'split', coins: { cp: 1 } }, chars), [])
+})
+
+test('isStaleReplay spots a replayed earlier move, not the one just sent', () => {
+  const body = { kind: 'split', coins: { gp: 10, cp: 3 } }
+  // The server echoes all four denominations, zeros included.
+  assert.equal(isStaleReplay(body, { kind: 'split', coins: { pp: 0, gp: 10, sp: 0, cp: 3 } }), false)
+  assert.equal(isStaleReplay(body, { kind: 'split', coins: { pp: 0, gp: 100, sp: 0, cp: 3 } }), true)
+  assert.equal(isStaleReplay(body, { kind: 'assign', coins: { gp: 10, cp: 3 } }), true)
+  assert.equal(isStaleReplay({ kind: 'adjust', coins: { gp: -4 } }, { kind: 'adjust', coins: { gp: -4 } }), false)
+})
+
+test('isStaleReplay also spots a replay with other recipients or note', () => {
+  const pool = (gp) => ({ owner: POOL, coins: { gp: -gp } })
+  const to = (o, gp) => ({ owner: o, coins: { gp } })
+  const assign = { kind: 'assign', coins: { gp: 5 }, to: 'CHARACTER#2' }
+  assert.equal(isStaleReplay(assign, { kind: 'assign', coins: { gp: 5 }, allocations: [pool(5), to('CHARACTER#2', 5)] }), false)
+  assert.equal(isStaleReplay(assign, { kind: 'assign', coins: { gp: 5 }, allocations: [pool(5), to('CHARACTER#1', 5)] }), true)
+
+  const split = { kind: 'split', coins: { gp: 4 }, among: ['CHARACTER#1', 'CHARACTER#2'] }
+  const twoWay = [pool(4), to('CHARACTER#2', 2), to('CHARACTER#1', 2)] // order doesn't matter
+  assert.equal(isStaleReplay(split, { kind: 'split', coins: { gp: 4 }, allocations: twoWay }), false)
+  assert.equal(isStaleReplay({ ...split, among: ['CHARACTER#1'] }, { kind: 'split', coins: { gp: 4 }, allocations: twoWay }), true)
+  // A split that moved nothing has no recipients to compare.
+  assert.equal(isStaleReplay(split, { kind: 'split', coins: { gp: 4 } }), false)
+
+  const adjust = { kind: 'adjust', coins: { gp: -1 }, owner: POOL }
+  assert.equal(isStaleReplay(adjust, { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: POOL, coins: { gp: -1 } }] }), false)
+  assert.equal(isStaleReplay(adjust, { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: 'CHARACTER#1', coins: { gp: -1 } }] }), true)
+
+  assert.equal(isStaleReplay({ ...assign, note: 'ruby' }, { kind: 'assign', coins: { gp: 5 }, note: 'gem', allocations: [pool(5), to('CHARACTER#2', 5)] }), true)
 })

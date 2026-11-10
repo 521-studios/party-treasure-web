@@ -29,3 +29,17 @@ test('sellItem POSTs the sale body to the item sell path', async () => {
   assert.equal(calls[0].opts.method, 'POST')
   assert.equal(calls[0].opts.body, JSON.stringify(body))
 })
+
+test('createLedger POSTs the move to the ledger path', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 201, text: async () => '{"id":"U1","kind":"split"}' }
+  }
+  const body = { kind: 'split', client_ulid: 'U1', coins: { gp: 4 }, among: ['CHARACTER#1'] }
+  const out = await party.createLedger('g1', body, { tokenProvider: async () => 't', fetchImpl })
+  assert.equal(out.id, 'U1')
+  assert.match(calls[0].url, /\/api\/party\/parties\/g1\/ledger$/)
+  assert.equal(calls[0].opts.method, 'POST')
+  assert.equal(calls[0].opts.body, JSON.stringify(body))
+})

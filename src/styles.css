@@ -175,3 +175,25 @@ input.pct,
 input.coin {
   width: 5em;
 }
+
+.move-coins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin: 1rem 0;
+}
+
+.move-coins h2,
+.move-coins p,
+.move-coins .move-result {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.move-coins .coins,
+.move-coins .among {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+}

@@ -20,8 +20,13 @@ export const party = {
   sellItem: (gameID, itemID, body, opts) =>
     request('POST', `/api/party/parties/${gameID}/items/${itemID}/sell`, { body, ...opts }),
 
+  // GM only. A coin move: body = { kind: 'split'|'assign'|'adjust', client_ulid,
+  // coins, among|to|owner, note? }. The server builds the allocations (split math
+  // included) and returns the LedgerEntry; reusing a client_ulid replays it.
+  createLedger: (gameID, body, opts) =>
+    request('POST', `/api/party/parties/${gameID}/ledger`, { body, ...opts }),
+
   // --- later slices (do not call yet) ---
   // createRelease: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/releases`, { body, ...opts }),
-  // createLedger:  (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/ledger`, { body, ...opts }),
   // trades:        offer/accept/decline/cancel under `/api/party/parties/${gameID}/trades`
 }
