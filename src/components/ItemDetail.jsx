@@ -10,7 +10,7 @@ import { ulid } from '../ulid.js'
 // masked card (label only) when the identity is withheld, or name + value for
 // freeform loot. A hidden item is never fetched — refSource fails closed for players.
 // A GM also gets the sale controls.
-export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold }) {
+export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, onRefresh }) {
   const src = refSource(item, isGM)
   const [entry, setEntry] = useState(null)
   const [error, setError] = useState(null)
@@ -34,13 +34,19 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold })
   }
 
   const data = src.kind === 'json' ? src.data : entry
+  const offerCp = saleOfferCp(item, data ? itemPriceCp(data) : null)
+  // Why there's no prefill: still loading, the lookup failed, or no fixed price.
+  const priceStatus =
+    offerCp != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
   const sale = isGM ? (
     <SaleControls
       item={item}
       gameID={gameID}
-      offerCp={saleOfferCp(item, data ? itemPriceCp(data) : null)}
+      offerCp={offerCp}
+      priceStatus={priceStatus}
       onItemChange={onItemChange}
       onSold={onSold}
+      onRefresh={onRefresh}
     />
   ) : null
 
@@ -80,7 +86,7 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold })
 // GM only: the for-sale flag and sale percent save as soon as they change (no Save
 // button); the PATCH returns the full item, which replaces this one in the list.
 // Pure treasure always sells at 100%, so its percent is locked.
-function SaleControls({ item, gameID, offerCp, onItemChange, onSold }) {
+function SaleControls({ item, gameID, offerCp, priceStatus, onItemChange, onSold, onRefresh }) {
   const [pct, setPct] = useState(String(item.sale_percent))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -118,7 +124,7 @@ function SaleControls({ item, gameID, offerCp, onItemChange, onSold }) {
         <input
           type="checkbox"
           checked={!!item.for_sale}
-          disabled={busy}
+          disabled={busy || selling}
           onChange={(e) => save({ for_sale: e.target.checked })}
         />{' '}
         For sale
@@ -131,7 +137,7 @@ function SaleControls({ item, gameID, offerCp, onItemChange, onSold }) {
           step="1"
           className="pct"
           value={pure ? '100' : pct}
-          disabled={busy || pure}
+          disabled={busy || pure || selling}
           onChange={(e) => setPct(e.target.value)}
           onBlur={commitPct}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -150,14 +156,13 @@ function SaleControls({ item, gameID, offerCp, onItemChange, onSold }) {
         </span>
       ) : null}
       {selling ? (
-        // Keyed by the offer so the prefill catches up when the entry price loads or
-        // the percent changes. A fresh form is a fresh sale attempt (new client_ulid).
         <SellForm
-          key={offerCp ?? 'none'}
           item={item}
           gameID={gameID}
           offerCp={offerCp}
+          priceStatus={priceStatus}
           onSold={onSold}
+          onRefresh={onRefresh}
           onCancel={() => setSelling(false)}
         />
       ) : null}
@@ -167,21 +172,41 @@ function SaleControls({ item, gameID, offerCp, onItemChange, onSold }) {
 
 const SELL_DENOMS = ['gp', 'sp', 'cp']
 
-// The GM confirms (or edits) the prefilled price. One client_ulid per form: a retry
-// after a failure reuses it, so a sale whose response was lost replays instead of
-// paying the owner twice.
-function SellForm({ item, gameID, offerCp, onSold, onCancel }) {
+const prefill = (cp) => {
+  if (cp == null) return { gp: '', sp: '', cp: '' }
+  const c = cpToCoins(cp)
+  return { gp: String(c.gp), sp: String(c.sp), cp: String(c.cp) }
+}
+
+const PRICE_NOTES = {
+  loading: 'Loading the list price…',
+  failed: 'Could not load the list price; enter the sale amount.',
+  none: 'No list price for this item; enter the sale amount.',
+}
+
+// The GM confirms (or edits) the prefilled price. One client_ulid per form, never
+// remounted while open: a retry reuses it, so a sale whose response was lost
+// replays instead of paying the owner twice. The sale controls above are locked
+// while this is open, so the offer only changes when the entry price loads late.
+function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCancel }) {
   const [clientUlid] = useState(ulid)
-  const [coins, setCoins] = useState(() => {
-    const c = cpToCoins(offerCp ?? 0)
-    return { gp: String(c.gp), sp: String(c.sp), cp: String(c.cp) }
-  })
+  const [coins, setCoins] = useState(() => prefill(offerCp))
+  const [touched, setTouched] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
+  useEffect(() => {
+    if (!touched && offerCp != null) setCoins(prefill(offerCp))
+  }, [offerCp]) // a late price fills the form, never over the GM's edits
+
   const submit = (e) => {
     e.preventDefault()
+    // No prefill means blank fields; a sale is irreversible, so blank is not "0".
+    if (SELL_DENOMS.every((d) => String(coins[d]).trim() === '')) {
+      setError('Enter the sale amount (0 is allowed).')
+      return
+    }
     const parsed = Object.fromEntries(SELL_DENOMS.map((d) => [d, coinField(coins[d])]))
     if (Object.values(parsed).some((v) => v === null)) {
       setError('Coin amounts must be whole numbers, 0 or more.')
@@ -197,12 +222,13 @@ function SellForm({ item, gameID, offerCp, onSold, onCancel }) {
       .catch((err) => {
         setError(errorMessage(err))
         setBusy(false)
+        onRefresh() // the sale may have landed (409 already sold, or a bad 201 body): show the truth
       })
   }
 
   return (
     <form className="sell-form" onSubmit={submit}>
-      {offerCp == null ? <p className="muted">No list price for this item; enter the sale amount.</p> : null}
+      {offerCp == null ? <p className="muted">{PRICE_NOTES[priceStatus]}</p> : null}
       {SELL_DENOMS.map((d) => (
         <label key={d}>
           <input
@@ -212,7 +238,10 @@ function SellForm({ item, gameID, offerCp, onSold, onCancel }) {
             className="coin"
             value={coins[d]}
             disabled={busy}
-            onChange={(e) => setCoins((c) => ({ ...c, [d]: e.target.value }))}
+            onChange={(e) => {
+              setTouched(true)
+              setCoins((c) => ({ ...c, [d]: e.target.value }))
+            }}
           />{' '}
           {d}
         </label>
@@ -224,7 +253,7 @@ function SellForm({ item, gameID, offerCp, onSold, onCancel }) {
         disabled={busy}
         onChange={(e) => setNote(e.target.value)}
       />
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={busy || priceStatus === 'loading'}>
         {busy ? 'Selling…' : 'Confirm sale'}
       </button>
       <button type="button" onClick={onCancel} disabled={busy}>

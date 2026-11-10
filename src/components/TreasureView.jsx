@@ -45,16 +45,19 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const groups = groupItems(data.items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
   const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
-  // A sale moved coins: drop the item now, then refetch so balances come from the
-  // server's ledger (the client never re-derives them).
-  const onSold = (sold) => {
-    onItemChange(sold)
+  // Refetch in place (no loading flash) so balances come from the server's ledger;
+  // the client never re-derives them.
+  const onRefresh = () => {
     setRefreshError(null)
     const g = gameID
     party
       .getTreasure(g)
       .then((d) => current.current === g && setData(expectShape(d, 'object', 'the treasure API')))
       .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
+  }
+  const onSold = (sold) => {
+    onItemChange(sold)
+    onRefresh()
   }
   const list = (items, showOwner) => (
     <ItemList
@@ -67,6 +70,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       onToggle={toggle}
       onItemChange={onItemChange}
       onSold={onSold}
+      onRefresh={onRefresh}
     />
   )
 
@@ -79,7 +83,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       ) : null}
       {refreshError ? (
         <p className="error" role="alert">
-          The item sold, but the balances could not refresh ({refreshError}). Reload to see them.
+          Could not refresh the treasure ({refreshError}). Reload to see current balances.
         </p>
       ) : null}
       <table className="balances">
@@ -113,7 +117,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   )
 }
 
-function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold }) {
+function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
       {items.map((it) => {
@@ -134,7 +138,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
             </div>
             {open ? (
               <div className="item-detail">
-                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} onSold={onSold} />
+                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
               </div>
             ) : null}
           </li>
