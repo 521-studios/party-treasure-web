@@ -168,9 +168,17 @@ export function allocationRows(entry, chars) {
 
 // A ledger write answered with a different move than the one just sent: the
 // client_ulid replayed an earlier attempt that had landed (its response lost),
-// and the GM's edits since were not applied. Compares kind and coins, the parts
-// the GM edits; the server stores both verbatim.
+// and the GM's edits since were not applied. Compares kind, coins, note and the
+// recipients the server allocated to (the pool's debit row aside). A split that
+// moved nothing has no allocations, so its recipients can't be compared.
 export function isStaleReplay(body, entry) {
   if (!entry || entry.kind !== body.kind) return true
-  return MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (entry.coins?.[d] || 0))
+  if (MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (entry.coins?.[d] || 0))) return true
+  if ((body.note || '') !== (entry.note || '')) return true
+  const allocs = entry.allocations || []
+  if (!allocs.length) return false
+  const owners = (list) => [...new Set(list)].sort().join('|')
+  const got = allocs.map((a) => a.owner).filter((o) => body.kind === 'adjust' || o !== POOL)
+  const want = body.kind === 'split' ? body.among : [body.kind === 'assign' ? body.to : body.owner]
+  return owners(got) !== owners(want)
 }

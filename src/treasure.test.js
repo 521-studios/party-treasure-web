@@ -216,3 +216,24 @@ test('isStaleReplay spots a replayed earlier move, not the one just sent', () =>
   assert.equal(isStaleReplay(body, { kind: 'assign', coins: { gp: 10, cp: 3 } }), true)
   assert.equal(isStaleReplay({ kind: 'adjust', coins: { gp: -4 } }, { kind: 'adjust', coins: { gp: -4 } }), false)
 })
+
+test('isStaleReplay also spots a replay with other recipients or note', () => {
+  const pool = (gp) => ({ owner: POOL, coins: { gp: -gp } })
+  const to = (o, gp) => ({ owner: o, coins: { gp } })
+  const assign = { kind: 'assign', coins: { gp: 5 }, to: 'CHARACTER#2' }
+  assert.equal(isStaleReplay(assign, { kind: 'assign', coins: { gp: 5 }, allocations: [pool(5), to('CHARACTER#2', 5)] }), false)
+  assert.equal(isStaleReplay(assign, { kind: 'assign', coins: { gp: 5 }, allocations: [pool(5), to('CHARACTER#1', 5)] }), true)
+
+  const split = { kind: 'split', coins: { gp: 4 }, among: ['CHARACTER#1', 'CHARACTER#2'] }
+  const twoWay = [pool(4), to('CHARACTER#2', 2), to('CHARACTER#1', 2)] // order doesn't matter
+  assert.equal(isStaleReplay(split, { kind: 'split', coins: { gp: 4 }, allocations: twoWay }), false)
+  assert.equal(isStaleReplay({ ...split, among: ['CHARACTER#1'] }, { kind: 'split', coins: { gp: 4 }, allocations: twoWay }), true)
+  // A split that moved nothing has no recipients to compare.
+  assert.equal(isStaleReplay(split, { kind: 'split', coins: { gp: 4 } }), false)
+
+  const adjust = { kind: 'adjust', coins: { gp: -1 }, owner: POOL }
+  assert.equal(isStaleReplay(adjust, { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: POOL, coins: { gp: -1 } }] }), false)
+  assert.equal(isStaleReplay(adjust, { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: 'CHARACTER#1', coins: { gp: -1 } }] }), true)
+
+  assert.equal(isStaleReplay({ ...assign, note: 'ruby' }, { kind: 'assign', coins: { gp: 5 }, note: 'gem', allocations: [pool(5), to('CHARACTER#2', 5)] }), true)
+})
