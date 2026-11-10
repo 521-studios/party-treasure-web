@@ -31,6 +31,8 @@ export default function ItemDetail({ item, isGM }) {
     return <ItemCard data={{}} masked maskLabel={item.mask_label || item.name} />
   }
 
+  if (src.kind === 'none') return <p className="muted">No details recorded for this item.</p>
+
   if (src.kind === 'custom') {
     const cp = src.data.value_cp
     return (
@@ -53,4 +55,3 @@ export default function ItemDetail({ item, isGM }) {
     </>
   )
 }
-

@@ -79,6 +79,15 @@ test('groupItems splits mine (all my characters) / pool / others and drops sold'
   assert.equal(groupItems(items, chars, '1').mine.length, 0)
 })
 
+test('groupItems: a missing sub or user_id never matches (no "null" === "null")', () => {
+  const orphans = characters([{ user_id: null, character_id: 20, character_name: 'Ghost' }])
+  const items = [{ id: 'g', owner: 'CHARACTER#20', status: 'assigned' }]
+  assert.equal(orphans[0].userId, null)
+  assert.equal(groupItems(items, orphans, null).mine.length, 0)
+  assert.equal(groupItems(items, orphans, undefined).mine.length, 0)
+  assert.equal(groupItems(items, orphans, 'null').mine.length, 0)
+})
+
 test('balanceRows: pool first, every character, then ledger-only owners', () => {
   const rows = balanceRows({ POOL: { gp: 5 }, 'CHARACTER#11': { gp: 1 }, 'CHARACTER#50': { cp: 3 } }, chars)
   assert.deepEqual(rows.map((r) => r.owner), ['POOL', 'CHARACTER#11', 'CHARACTER#12', 'CHARACTER#13', 'CHARACTER#50'])
@@ -91,7 +100,12 @@ test('refSource picks fetch / json / custom / hidden by ref shape', () => {
   const j = { name: '+1 Striking Longsword' }
   assert.deepEqual(refSource({ ref: { base: { game_id: 'Equipment:1' }, json: j } }, false), { kind: 'json', data: j })
   assert.deepEqual(refSource({ ref: { json: { name: 'peridot', value_cp: 500 } } }, false).kind, 'custom')
-  assert.deepEqual(refSource({ ref: {} }, false), { kind: 'hidden' })
+  // An empty ref on a visible item is "nothing to show", not a masked card.
+  assert.deepEqual(refSource({ ref: {} }, false), { kind: 'none' })
+  assert.deepEqual(refSource({ ref: {} }, true), { kind: 'none' })
+  assert.deepEqual(refSource({}, true), { kind: 'none' })
+  // A hidden item with its ref blanked (what a player actually gets) stays hidden.
+  assert.deepEqual(refSource({ masked: true, identified: false, ref: {} }, false), { kind: 'hidden' })
 })
 
 test('refSource fails closed: a non-GM never resolves a masked unidentified item', () => {

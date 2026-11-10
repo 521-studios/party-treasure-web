@@ -13,20 +13,23 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
   const [error, setError] = useState(null)
+  const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
   const [openID, setOpenID] = useState(null)
 
   useEffect(() => {
     let alive = true
     setData(null)
     setError(null)
+    setRosterError(null)
     setOpenID(null)
-    Promise.all([party.getTreasure(gameID), fetchMembers(gameID)])
-      .then(([d, members]) => {
-        if (!alive) return
-        setChars(characters(members))
-        setData(d)
-      })
+    setChars([])
+    party
+      .getTreasure(gameID)
+      .then((d) => alive && setData(d))
       .catch((e) => alive && setError(errorMessage(e)))
+    fetchMembers(gameID)
+      .then((members) => alive && setChars(characters(members)))
+      .catch((e) => alive && setRosterError(errorMessage(e)))
     return () => {
       alive = false
     }
@@ -43,6 +46,11 @@ export default function TreasureView({ gameID, isGM, sub }) {
 
   return (
     <section className="treasure">
+      {rosterError ? (
+        <p className="error" role="alert">
+          Could not load the party roster ({rosterError}), so character names and My items are unavailable.
+        </p>
+      ) : null}
       <table className="balances">
         <tbody>
           {balanceRows(data.balances, chars).map((r) => (

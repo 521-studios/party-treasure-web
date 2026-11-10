@@ -31,7 +31,7 @@ export function characters(members) {
   return (members || []).map((m) => ({
     owner: `CHARACTER#${m.character_id}`,
     name: m.character_name || m.username || `Character ${m.character_id}`,
-    userId: String(m.user_id),
+    userId: m.user_id == null ? null : String(m.user_id),
   }))
 }
 
@@ -44,7 +44,8 @@ export function ownerName(owner, chars) {
 // Split held items into the viewer's, the pool's, and other characters'. `sub` is
 // the OIDC subject (the lets-roll user id). Sold items are gone; they're dropped.
 export function groupItems(items, chars, sub) {
-  const mine = new Set(chars.filter((c) => c.userId === String(sub)).map((c) => c.owner))
+  const me = sub == null ? null : String(sub) // never let a missing id match another missing id
+  const mine = new Set(chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner))
   const groups = { mine: [], pool: [], others: [] }
   for (const it of items || []) {
     if (it.status === 'sold') continue
@@ -73,6 +74,7 @@ export function balanceRows(balances, chars) {
 //   fetch   → pristine catalog item; GET the full entry by game_id
 //   json    → derived item; ref.json is the resolved stat block
 //   custom  → freeform loot ({ name, value_cp }); no stat block to show
+//   none    → nothing to show (empty or unrecognised ref on a visible item)
 // Fails closed: a hidden item for a non-GM is never resolved, even if a ref came back.
 export function refSource(item, isGM) {
   if (!isGM && isHidden(item)) return { kind: 'hidden' }
@@ -80,7 +82,7 @@ export function refSource(item, isGM) {
   if (ref.game_id) return { kind: 'fetch', gameId: ref.game_id }
   if (ref.json && ref.base) return { kind: 'json', data: ref.json }
   if (ref.json) return { kind: 'custom', data: ref.json }
-  return { kind: 'hidden' }
+  return { kind: 'none' }
 }
 
 // Copper → gp/sp/cp for display (custom loot stores value_cp). No pp: prices read
