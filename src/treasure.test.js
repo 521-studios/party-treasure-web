@@ -83,6 +83,7 @@ test('groupItems: a missing sub or user_id never matches (no "null" === "null")'
   const orphans = characters([{ user_id: null, character_id: 20, character_name: 'Ghost' }])
   const items = [{ id: 'g', owner: 'CHARACTER#20', status: 'assigned' }]
   assert.equal(orphans[0].userId, null)
+  assert.deepEqual(characters([{ user_id: 7, character_id: null }]), []) // no CHARACTER#null
   assert.equal(groupItems(items, orphans, null).mine.length, 0)
   assert.equal(groupItems(items, orphans, undefined).mine.length, 0)
   assert.equal(groupItems(items, orphans, 'null').mine.length, 0)

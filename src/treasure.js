@@ -26,9 +26,10 @@ export function formatCurrency(coins) {
   return parts.length ? parts.join(' ') : '—'
 }
 
-// lets-roll roster → { owner: "CHARACTER#<id>", name, userId }.
+// lets-roll roster → { owner: "CHARACTER#<id>", name, userId }. Rows without a
+// character_id can't own anything, so they're dropped (no "CHARACTER#null").
 export function characters(members) {
-  return (members || []).map((m) => ({
+  return (members || []).filter((m) => m.character_id != null).map((m) => ({
     owner: `CHARACTER#${m.character_id}`,
     name: m.character_name || m.username || `Character ${m.character_id}`,
     userId: m.user_id == null ? null : String(m.user_id),

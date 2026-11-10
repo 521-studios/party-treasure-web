@@ -19,7 +19,11 @@ export default function ItemDetail({ item, isGM }) {
     setError(null)
     pfsrd2
       .entryFull(src.gameId)
-      .then((e) => alive && setEntry(e))
+      .then((e) => {
+        if (!alive) return
+        if (e && typeof e === 'object') setEntry(e)
+        else setError('empty response from the item lookup') // 200 with no JSON body
+      })
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
