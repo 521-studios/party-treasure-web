@@ -149,3 +149,29 @@ button.campaign.selected {
 .muted {
   color: var(--muted);
 }
+
+.sale-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.sell-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex-basis: 100%;
+}
+
+.sell-form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+input.pct,
+input.coin {
+  width: 5em;
+}
