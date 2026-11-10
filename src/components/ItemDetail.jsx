@@ -65,7 +65,11 @@ function IdentifyControl({ item, gameID, onItemChange }) {
     setError(null)
     party
       .updateItem(gameID, item.id, { identified: true })
-      .then((updated) => onItemChange(expectShape(updated, 'object', 'the item update')))
+      .then((res) => {
+        const updated = expectShape(res, 'object', 'the item update')
+        if (updated.id !== item.id) throw new Error('the item update returned a different item')
+        onItemChange(updated)
+      })
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false))
   }

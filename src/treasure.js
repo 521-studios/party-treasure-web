@@ -19,6 +19,13 @@ export function itemLabel(item) {
   return { text, isMasked: isHidden(item) || !name }
 }
 
+// The treasure state with one item swapped for its updated copy. data is null when
+// the view moved to another campaign while the update was in flight.
+export function replaceItem(data, updated) {
+  if (!data) return data
+  return { ...data, items: data.items.map((it) => (it.id === updated.id ? updated : it)) }
+}
+
 // Currency object → "1 pp 12 gp 5 sp" (omit zero denominations). Empty → "—".
 export function formatCurrency(coins) {
   if (!coins) return '—'

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
-import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows } from '../treasure.js'
+import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 
 // The party's treasure, read-only: balances for the pool and every character
@@ -40,8 +40,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
 
   const groups = groupItems(data.items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
-  const onItemChange = (updated) =>
-    setData((d) => ({ ...d, items: d.items.map((it) => (it.id === updated.id ? updated : it)) }))
+  const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
   const list = (items, showOwner) => (
     <ItemList
       items={items}
