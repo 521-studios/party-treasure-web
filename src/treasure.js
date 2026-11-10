@@ -118,3 +118,50 @@ export function coinField(text) {
   if (s === '') return 0
   return /^\d+$/.test(s) ? Number(s) : null
 }
+
+// A signed whole number (adjust is a correction, so it may be negative), or null.
+// Blank counts as 0.
+export function signedField(text) {
+  const s = String(text ?? '').trim()
+  if (s === '') return 0
+  return /^-?\d+$/.test(s) ? Number(s) : null
+}
+
+export const MOVE_DENOMS = ['pp', 'gp', 'sp', 'cp']
+
+// The POST /ledger body for a GM coin move, or { error }. Only shapes and checks
+// the request; the server owns the split math (model.EvenSplit) and builds the
+// allocations, so nothing here predicts who gets what.
+export function moveBody({ kind, coins, to, among, owner, note }, clientUlid) {
+  const parse = kind === 'adjust' ? signedField : coinField
+  const c = {}
+  for (const d of MOVE_DENOMS) {
+    const v = parse(coins[d])
+    if (v === null) {
+      return { error: kind === 'adjust' ? 'Coin amounts must be whole numbers.' : 'Coin amounts must be whole numbers, 0 or more.' }
+    }
+    if (v) c[d] = v
+  }
+  if (!Object.keys(c).length) return { error: 'Enter an amount.' }
+  const body = { kind, client_ulid: clientUlid, coins: c }
+  if (kind === 'split') {
+    if (!among?.length) return { error: 'Pick at least one character.' }
+    body.among = among
+  } else if (kind === 'assign') {
+    if (!to) return { error: 'Pick a character.' }
+    body.to = to
+  } else if (kind === 'adjust') {
+    if (!owner) return { error: 'Pick whose balance to correct.' }
+    body.owner = owner
+  } else {
+    return { error: `Unknown move ${kind}.` }
+  }
+  if (note?.trim()) body.note = note.trim()
+  return { body }
+}
+
+// The server's allocations for a move, named for display. Empty when the move
+// moved nothing (a split too small to give anyone a whole coin).
+export function allocationRows(entry, chars) {
+  return (entry?.allocations || []).map((a) => ({ owner: a.owner, name: ownerName(a.owner, chars), coins: a.coins }))
+}

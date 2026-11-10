@@ -4,6 +4,7 @@ import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
+import MoveCoins from './MoveCoins.jsx'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), then my items, the pool's, and everyone else's. Clicking a name
@@ -96,6 +97,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
           ))}
         </tbody>
       </table>
+      {isGM ? <MoveCoins key={gameID} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
 
       {groups.mine.length ? (
         <>
