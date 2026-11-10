@@ -40,8 +40,19 @@ export default function TreasureView({ gameID, isGM, sub }) {
 
   const groups = groupItems(data.items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
+  const onItemChange = (updated) =>
+    setData((d) => ({ ...d, items: d.items.map((it) => (it.id === updated.id ? updated : it)) }))
   const list = (items, showOwner) => (
-    <ItemList items={items} isGM={isGM} chars={chars} showOwner={showOwner} openID={openID} onToggle={toggle} />
+    <ItemList
+      items={items}
+      isGM={isGM}
+      gameID={gameID}
+      chars={chars}
+      showOwner={showOwner}
+      openID={openID}
+      onToggle={toggle}
+      onItemChange={onItemChange}
+    />
   )
 
   return (
@@ -82,7 +93,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   )
 }
 
-function ItemList({ items, isGM, chars, showOwner, openID, onToggle }) {
+function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange }) {
   return (
     <ul className="item-list">
       {items.map((it) => {
@@ -103,7 +114,7 @@ function ItemList({ items, isGM, chars, showOwner, openID, onToggle }) {
             </div>
             {open ? (
               <div className="item-detail">
-                <ItemDetail item={it} isGM={isGM} />
+                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} />
               </div>
             ) : null}
           </li>
