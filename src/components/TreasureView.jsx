@@ -5,6 +5,7 @@ import { party } from '../api/party.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
+import Trades from './Trades.jsx'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), then my items, the pool's, and everyone else's. Clicking a name
@@ -115,6 +116,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
           {list(groups.others, true)}
         </>
       ) : null}
+
+      <Trades key={gameID} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={data.items} onRefresh={onRefresh} />
     </section>
   )
 }

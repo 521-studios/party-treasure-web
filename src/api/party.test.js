@@ -43,3 +43,24 @@ test('createLedger POSTs the move to the ledger path', async () => {
   assert.equal(calls[0].opts.method, 'POST')
   assert.equal(calls[0].opts.body, JSON.stringify(body))
 })
+
+test('trade calls hit the trade paths with the right methods', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 200, text: async () => '{"id":"T1"}' }
+  }
+  const opts = { tokenProvider: async () => 't', fetchImpl }
+  await party.listTrades('g1', opts)
+  await party.offerTrade('g1', { from: 'POOL', to: 'CHARACTER#1', coins: { gp: 1 }, client_ulid: 'U' }, opts)
+  await party.resolveTrade('g1', 'T1', 'accept', opts)
+  assert.deepEqual(
+    calls.map((c) => [c.opts.method, c.url.replace(/^.*\/api\/party/, '')]),
+    [
+      ['GET', '/parties/g1/trades'],
+      ['POST', '/parties/g1/trades'],
+      ['POST', '/parties/g1/trades/T1/accept'],
+    ],
+  )
+  assert.ok(calls[1].opts.headers['x-amz-content-sha256'])
+})

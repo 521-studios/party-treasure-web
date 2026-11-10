@@ -26,7 +26,15 @@ export const party = {
   createLedger: (gameID, body, opts) =>
     request('POST', `/api/party/parties/${gameID}/ledger`, { body, ...opts }),
 
+  // Trades, open to any member. offer body = { from, to, item_ids?, coins, note?,
+  // client_ulid }; a reused client_ulid replays the earlier offer. listTrades
+  // returns every trade. accept/decline/cancel return the resolved Trade, or 409
+  // when it is no longer open (or changed while resolving: reload and retry).
+  listTrades: (gameID, opts) => request('GET', `/api/party/parties/${gameID}/trades`, opts),
+  offerTrade: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/trades`, { body, ...opts }),
+  resolveTrade: (gameID, tradeID, action, opts) =>
+    request('POST', `/api/party/parties/${gameID}/trades/${tradeID}/${action}`, opts),
+
   // --- later slices (do not call yet) ---
   // createRelease: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/releases`, { body, ...opts }),
-  // trades:        offer/accept/decline/cancel under `/api/party/parties/${gameID}/trades`
 }
