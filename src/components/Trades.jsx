@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import {
@@ -24,16 +24,21 @@ const RECENT = 5 // resolved trades shown under the open ones
 export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
+  const [actionError, setActionError] = useState(null) // outlives its row, which a reload may remove
+  const seq = useRef(0) // only the latest reload may land; an older one would resurrect a resolved trade
   const mine = myOwners(chars, sub, isGM)
 
-  const load = () =>
+  const load = () => {
+    const n = ++seq.current
     party
       .listTrades(gameID)
       .then((t) => {
+        if (n !== seq.current) return
         setTrades(expectShape(t, 'array', 'the trade list'))
         setError(null)
       })
-      .catch((e) => setError(errorMessage(e)))
+      .catch((e) => n === seq.current && setError(errorMessage(e)))
+  }
 
   useEffect(() => {
     load()
@@ -52,10 +57,24 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
       <h2>Trades</h2>
       {error ? <p className="error" role="alert">Could not load trades: {error}</p> : null}
       {trades === null && !error ? <p className="muted">Loading trades…</p> : null}
+      {actionError ? (
+        <p className="error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
       {trades && !open.length ? <p className="empty">No open trades.</p> : null}
       <ul className="trade-list">
         {open.map((t) => (
-          <TradeRow key={t.id} trade={t} gameID={gameID} chars={chars} items={items} actions={tradeActions(t, mine)} onChanged={changed} />
+          <TradeRow
+            key={t.id}
+            trade={t}
+            gameID={gameID}
+            chars={chars}
+            items={items}
+            actions={tradeActions(t, mine)}
+            onChanged={changed}
+            onError={setActionError}
+          />
         ))}
       </ul>
       {mine.length ? <OfferForm gameID={gameID} chars={chars} items={items} mine={mine} onChanged={changed} /> : null}
@@ -87,17 +106,16 @@ function TradeText({ trade, chars, items }) {
 
 const LABELS = { accept: 'Accept', decline: 'Decline', cancel: 'Cancel offer' }
 
-function TradeRow({ trade, gameID, chars, items, actions, onChanged }) {
+function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) {
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null) // { action, message }
   const act = (action) => {
     setBusy(true)
-    setError(null)
+    onError(null)
     party
       .resolveTrade(gameID, trade.id, action)
       .then(() => onChanged())
       .catch((e) => {
-        setError({ action, message: errorMessage(e) })
+        onError(`Could not ${LABELS[action].toLowerCase()} the trade: ${errorMessage(e)}`)
         onChanged() // a 409 means it already moved on: show where it is now
       })
       .finally(() => setBusy(false))
@@ -110,12 +128,6 @@ function TradeRow({ trade, gameID, chars, items, actions, onChanged }) {
           {LABELS[a]}
         </button>
       ))}
-      {error ? (
-        <span className="error" role="alert">
-          {' '}
-          Could not {LABELS[error.action].toLowerCase()}: {error.message}
-        </span>
-      ) : null}
     </li>
   )
 }
@@ -145,7 +157,10 @@ function OfferForm({ gameID, chars, items, mine, onChanged }) {
 
   const submit = (e) => {
     e.preventDefault()
-    const { body, error: bad } = tradeBody({ from, to, itemIds, coins, note }, clientUlid)
+    // Only items the From side still holds: a reload may have dropped a checked one
+    // from the list, and it must not ride along unseen.
+    const visible = itemIds.filter((id) => held.some((it) => it.id === id))
+    const { body, error: bad } = tradeBody({ from, to, itemIds: visible, coins, note }, clientUlid)
     if (bad) {
       setError(bad)
       return
