@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  replaceItem,
   itemLabel,
   formatCurrency,
   characters,
@@ -119,4 +120,16 @@ test('refSource fails closed: a non-GM never resolves a masked unidentified item
 test('cpToCoins breaks copper into gp/sp/cp', () => {
   assert.deepEqual(cpToCoins(1234), { gp: 12, sp: 3, cp: 4 })
   assert.equal(formatCurrency(cpToCoins(500)), '5 gp')
+})
+
+test('replaceItem swaps only the matching item and keeps the rest of the state', () => {
+  const data = { items: [{ id: 'a', name: 'x' }, { id: 'b', name: 'y' }], ledger: [1] }
+  const out = replaceItem(data, { id: 'b', name: 'Ring', identified: true })
+  assert.deepEqual(out.items, [{ id: 'a', name: 'x' }, { id: 'b', name: 'Ring', identified: true }])
+  assert.deepEqual(out.ledger, [1])
+  assert.equal(data.items[1].name, 'y') // not mutated
+})
+
+test('replaceItem leaves null state alone (campaign switched mid-update)', () => {
+  assert.equal(replaceItem(null, { id: 'a' }), null)
 })
