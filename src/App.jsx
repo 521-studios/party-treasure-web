@@ -11,6 +11,7 @@ export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
   const [campaign, setCampaign] = useState(null) // the selected game { id, name, am_gm }
+  const [sub, setSub] = useState(null) // OIDC subject = the lets-roll user id (finds my characters)
   const booted = useRef(false)
 
   useEffect(() => {
@@ -23,13 +24,17 @@ export default function App() {
           window.history.replaceState({}, '', '/') // drop the code from the URL
         }
         const user = await getUser()
+        setSub(user?.profile?.sub ?? null)
         setStatus(user ? 'authed' : 'signin')
       } catch (e) {
         setError(e?.message || String(e))
         setStatus('signin')
       }
     })()
-    return onUserChange((u) => setStatus(u ? 'authed' : 'signin'))
+    return onUserChange((u) => {
+      setSub(u?.profile?.sub ?? null)
+      setStatus(u ? 'authed' : 'signin')
+    })
   }, [])
 
   return (
@@ -60,7 +65,7 @@ export default function App() {
       {status === 'authed' ? (
         <>
           <CampaignList onSelect={setCampaign} selectedId={campaign?.id} />
-          {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} /> : null}
+          {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} sub={sub} /> : null}
         </>
       ) : null}
     </main>

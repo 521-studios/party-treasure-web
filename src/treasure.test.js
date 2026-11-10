@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { itemLabel, formatCurrency } from './treasure.js'
+import {
+  itemLabel,
+  formatCurrency,
+  characters,
+  ownerName,
+  groupItems,
+  balanceRows,
+  refSource,
+  cpToCoins,
+} from './treasure.js'
 
 test('itemLabel uses the name when present', () => {
   assert.deepEqual(itemLabel({ name: '+1 Longsword', mask_label: 'a sword' }), {
@@ -9,14 +18,20 @@ test('itemLabel uses the name when present', () => {
   })
 })
 
-test('itemLabel falls back to mask_label when name is stripped (masked, non-GM)', () => {
+test('itemLabel marks a masked unidentified item (API already swapped name for the label)', () => {
+  assert.deepEqual(itemLabel({ name: 'a glowing rod', masked: true, identified: false }), {
+    text: 'a glowing rod',
+    isMasked: true,
+  })
+  // Identified → no longer masked.
+  assert.equal(itemLabel({ name: 'Wand', masked: true, identified: true }).isMasked, false)
+})
+
+test('itemLabel falls back to mask_label, then a placeholder', () => {
   assert.deepEqual(itemLabel({ name: '', mask_label: 'a glowing rod' }), {
     text: 'a glowing rod',
     isMasked: true,
   })
-})
-
-test('itemLabel degrades to a placeholder when nothing is known', () => {
   assert.deepEqual(itemLabel({}), { text: 'Unknown item', isMasked: true })
 })
 
@@ -27,4 +42,66 @@ test('formatCurrency omits zero denominations in pp→cp order', () => {
 test('formatCurrency renders an em dash for empty/zero coins', () => {
   assert.equal(formatCurrency({ cp: 0, sp: 0, gp: 0, pp: 0 }), '—')
   assert.equal(formatCurrency(null), '—')
+})
+
+const members = [
+  { user_id: 7, username: 'devon', character_id: 11, character_name: 'Valeros' },
+  { user_id: 7, username: 'devon', character_id: 12, character_name: 'Kyra' },
+  { user_id: 9, username: 'sam', character_id: 13, character_name: '' },
+]
+const chars = characters(members)
+
+test('characters maps the roster to owner keys, falling back to username', () => {
+  assert.deepEqual(chars[0], { owner: 'CHARACTER#11', name: 'Valeros', userId: '7' })
+  assert.equal(chars[2].name, 'sam')
+})
+
+test('ownerName resolves pool, characters, and unknown owners', () => {
+  assert.equal(ownerName('POOL', chars), 'Party pool')
+  assert.equal(ownerName('CHARACTER#12', chars), 'Kyra')
+  assert.equal(ownerName('CHARACTER#99', chars), 'CHARACTER#99')
+})
+
+test('groupItems splits mine (all my characters) / pool / others and drops sold', () => {
+  const items = [
+    { id: 'a', owner: 'POOL', status: 'held' },
+    { id: 'b', owner: 'CHARACTER#11', status: 'assigned' },
+    { id: 'c', owner: 'CHARACTER#12', status: 'assigned' },
+    { id: 'd', owner: 'CHARACTER#13', status: 'assigned' },
+    { id: 'e', owner: 'POOL', status: 'sold' },
+    { id: 'f', status: 'held' }, // no owner → pool
+  ]
+  const g = groupItems(items, chars, '7')
+  assert.deepEqual(g.mine.map((i) => i.id), ['b', 'c'])
+  assert.deepEqual(g.pool.map((i) => i.id), ['a', 'f'])
+  assert.deepEqual(g.others.map((i) => i.id), ['d'])
+  // A GM with no character: nothing is "mine".
+  assert.equal(groupItems(items, chars, '1').mine.length, 0)
+})
+
+test('balanceRows: pool first, every character, then ledger-only owners', () => {
+  const rows = balanceRows({ POOL: { gp: 5 }, 'CHARACTER#11': { gp: 1 }, 'CHARACTER#50': { cp: 3 } }, chars)
+  assert.deepEqual(rows.map((r) => r.owner), ['POOL', 'CHARACTER#11', 'CHARACTER#12', 'CHARACTER#13', 'CHARACTER#50'])
+  assert.equal(rows[2].coins, undefined) // no ledger entry yet → shown as —
+  assert.equal(balanceRows(null, []).length, 1)
+})
+
+test('refSource picks fetch / json / custom / hidden by ref shape', () => {
+  assert.deepEqual(refSource({ ref: { game_id: 'Equipment:1' } }, false), { kind: 'fetch', gameId: 'Equipment:1' })
+  const j = { name: '+1 Striking Longsword' }
+  assert.deepEqual(refSource({ ref: { base: { game_id: 'Equipment:1' }, json: j } }, false), { kind: 'json', data: j })
+  assert.deepEqual(refSource({ ref: { json: { name: 'peridot', value_cp: 500 } } }, false).kind, 'custom')
+  assert.deepEqual(refSource({ ref: {} }, false), { kind: 'hidden' })
+})
+
+test('refSource fails closed: a non-GM never resolves a masked unidentified item', () => {
+  const leaked = { masked: true, identified: false, ref: { game_id: 'Equipment:1' } }
+  assert.deepEqual(refSource(leaked, false), { kind: 'hidden' })
+  assert.equal(refSource(leaked, true).kind, 'fetch') // the GM sees the real item
+  assert.equal(refSource({ ...leaked, identified: true }, false).kind, 'fetch')
+})
+
+test('cpToCoins breaks copper into gp/sp/cp', () => {
+  assert.deepEqual(cpToCoins(1234), { gp: 12, sp: 3, cp: 4 })
+  assert.equal(formatCurrency(cpToCoins(500)), '5 gp')
 })

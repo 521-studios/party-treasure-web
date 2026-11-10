@@ -34,8 +34,9 @@ not hash the body). lets-roll is called cross-origin with a normal
 
 ## Status
 
-Foundation slice: auth → campaign list → read-only party pool view (coins +
-items, masked items shown by label). Later slices: identify, trades, split
+Read-only: auth → campaign list → treasure view. Balances for the pool and every
+character, then My items / Party pool / Held by others; clicking a name opens the
+item's ItemCard (masked items show their label only). Later slices: identify, trades, split
 calculator, mark-for-sale/sell, GM release intake + manual entry + settings.
 
 ## Layers

@@ -12,8 +12,8 @@ party-treasure-web/
 │   │                   #   (/api/pfsrd2 item lookups), party.js (treasure endpoints),
 │   │                   #   token.js, errors.js
 │   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
-│   ├── components/     # CampaignList, TreasureView
-│   ├── treasure.js     # pure display helpers (itemLabel, formatCurrency) — tested
+│   ├── components/     # CampaignList, TreasureView, ItemDetail
+│   ├── treasure.js     # pure helpers (labels, owners/grouping, balances, refSource) — tested
 │   └── App.jsx         # loading → signin → campaign select → TreasureView
 ├── terraform/          # SPA S3 bucket (app layer; infra-frontend owns the edge)
 ├── scripts/            # upload-site.sh, invalidate.sh
@@ -29,9 +29,10 @@ lets-roll game's `am_gm`.
 
 ## Masking (do not reimplement)
 party-treasure-api strips a masked+unidentified item's identity server-side for
-non-GM viewers (name empty, only `mask_label`). The SPA renders what it receives —
-`itemLabel()` falls back to the mask label. Never hold or infer the real identity
-client-side for unidentified items.
+non-GM viewers (`MaskItemFor`: ref blanked, name replaced by the mask label). The
+SPA renders what it receives; `refSource()` also fails closed so a player's hidden
+item is never fetched, and `ItemDetail` shows the library's masked `ItemCard`.
+Never hold or infer the real identity client-side for unidentified items.
 
 ## Dev
 ```bash
