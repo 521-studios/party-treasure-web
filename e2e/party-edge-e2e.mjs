@@ -53,11 +53,14 @@ try {
     empty.first().waitFor({ timeout: 15000 }).catch(() => {}),
   ])
   const n = await campaigns.count()
+  // Zero campaigns only counts as a pass if the empty state rendered. A failed
+  // /api/v1/games shows CampaignList's error instead, and must fail.
+  const emptyShown = n === 0 && (await empty.count()) > 0
   console.log('CAMPAIGN_COUNT', n)
   if (n > 0) {
+    const treasure = page.waitForResponse((r) => /\/api\/party\/parties\/[^/]+\/treasure/.test(r.url()), { timeout: 15000 })
     await campaigns.first().click()
-    // wait for the treasure fetch to resolve
-    await page.waitForResponse((r) => /\/api\/party\/parties\/[^/]+\/treasure/.test(r.url()), { timeout: 15000 })
+    await treasure
     await page.waitForTimeout(500)
     console.log('TREASURE_FETCH_STATUS', treasureStatus)
   } else {
@@ -65,7 +68,7 @@ try {
   }
 
   console.log('API_ERRORS', JSON.stringify(apiErrors))
-  const pass = (treasureStatus === 200 || n === 0) && apiErrors.filter((e) => !e.startsWith('401')).length === 0
+  const pass = (treasureStatus === 200 || emptyShown) && apiErrors.filter((e) => !e.startsWith('401')).length === 0
   console.log('RESULT', pass ? 'PASS' : 'CHECK')
   if (!pass) process.exitCode = 1
 } catch (e) {
