@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ItemCard } from '@521studios/pfsrd2-display'
-import { errorMessage, expectShape } from '../api/errors.js'
+import { errorMessage, expectItem, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { isHidden, refSource, formatCurrency, cpToCoins } from '../treasure.js'
@@ -65,11 +65,7 @@ function IdentifyControl({ item, gameID, onItemChange }) {
     setError(null)
     party
       .updateItem(gameID, item.id, { identified: true })
-      .then((res) => {
-        const updated = expectShape(res, 'object', 'the item update')
-        if (updated.id !== item.id) throw new Error('the item update returned a different item')
-        onItemChange(updated)
-      })
+      .then((res) => onItemChange(expectItem(res, item.id, 'the item update')))
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false))
   }

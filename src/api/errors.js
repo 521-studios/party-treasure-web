@@ -14,3 +14,10 @@ export function expectShape(value, shape, what) {
   if (!ok) throw new Error(`empty or malformed response from ${what}`)
   return value
 }
+
+// An item write's 200 must be the item that was written.
+export function expectItem(value, id, what) {
+  const item = expectShape(value, 'object', what)
+  if (item.id !== id) throw new Error(`${what} returned a different item`)
+  return item
+}
