@@ -165,3 +165,12 @@ export function moveBody({ kind, coins, to, among, owner, note }, clientUlid) {
 export function allocationRows(entry, chars) {
   return (entry?.allocations || []).map((a) => ({ owner: a.owner, name: ownerName(a.owner, chars), coins: a.coins }))
 }
+
+// A ledger write answered with a different move than the one just sent: the
+// client_ulid replayed an earlier attempt that had landed (its response lost),
+// and the GM's edits since were not applied. Compares kind and coins, the parts
+// the GM edits; the server stores both verbatim.
+export function isStaleReplay(body, entry) {
+  if (!entry || entry.kind !== body.kind) return true
+  return MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (entry.coins?.[d] || 0))
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { POOL, MOVE_DENOMS, moveBody, allocationRows, formatCurrency } from '../treasure.js'
+import { POOL, MOVE_DENOMS, moveBody, allocationRows, formatCurrency, isStaleReplay } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const KINDS = [
@@ -15,6 +15,8 @@ const blank = () => ({ pp: '', gp: '', sp: '', cp: '' })
 // which are shown as-is; balances then refetch (onRefresh), so nothing here
 // predicts a split. One client_ulid per attempt, reused on retry so a lost
 // response replays instead of moving the money twice; a fresh one after success.
+// An edited retry keeps the id too (a new id could move the money twice); if the
+// server answers with the earlier move, the result says the edits weren't applied.
 export default function MoveCoins({ gameID, chars, onRefresh }) {
   const [kind, setKind] = useState('split')
   const [coins, setCoins] = useState(blank)
@@ -43,9 +45,13 @@ export default function MoveCoins({ gameID, chars, onRefresh }) {
     party
       .createLedger(gameID, body)
       .then((res) => {
-        setResult(expectShape(res, 'object', 'the coin move'))
-        setCoins(blank())
-        setNote('')
+        const entry = expectShape(res, 'object', 'the coin move')
+        const stale = isStaleReplay(body, entry)
+        setResult({ entry, stale })
+        if (!stale) {
+          setCoins(blank())
+          setNote('')
+        }
         setClientUlid(ulid())
       })
       .catch((err) => setError(errorMessage(err)))
@@ -124,7 +130,13 @@ export default function MoveCoins({ gameID, chars, onRefresh }) {
           Could not move coins: {error}
         </p>
       ) : null}
-      {result ? <MoveResult entry={result} chars={chars} /> : null}
+      {result?.stale ? (
+        <p className="error" role="alert">
+          An earlier attempt had already gone through, as shown below; your edits were not applied. Check the
+          balances, then press Move again to make the edited move as a new one.
+        </p>
+      ) : null}
+      {result ? <MoveResult entry={result.entry} chars={chars} /> : null}
     </form>
   )
 }

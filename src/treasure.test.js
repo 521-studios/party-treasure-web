@@ -15,6 +15,7 @@ import {
   signedField,
   moveBody,
   allocationRows,
+  isStaleReplay,
   POOL,
 } from './treasure.js'
 
@@ -205,4 +206,13 @@ test('allocationRows names the server allocations; an indivisible split is empty
     ],
   )
   assert.deepEqual(allocationRows({ kind: 'split', coins: { cp: 1 } }, chars), [])
+})
+
+test('isStaleReplay spots a replayed earlier move, not the one just sent', () => {
+  const body = { kind: 'split', coins: { gp: 10, cp: 3 } }
+  // The server echoes all four denominations, zeros included.
+  assert.equal(isStaleReplay(body, { kind: 'split', coins: { pp: 0, gp: 10, sp: 0, cp: 3 } }), false)
+  assert.equal(isStaleReplay(body, { kind: 'split', coins: { pp: 0, gp: 100, sp: 0, cp: 3 } }), true)
+  assert.equal(isStaleReplay(body, { kind: 'assign', coins: { gp: 10, cp: 3 } }), true)
+  assert.equal(isStaleReplay({ kind: 'adjust', coins: { gp: -4 } }, { kind: 'adjust', coins: { gp: -4 } }), false)
 })
