@@ -37,7 +37,8 @@ Never hold or infer the real identity client-side for unidentified items.
 ## Dev
 ```bash
 npm install && npm run dev   # :5174, /api proxied to the staging edge
-npm test                     # node --test over src/**/*.test.js
+npm test                     # capped: flock, 2 workers, 2 GB heap; `npm test -- <file>` for one file
+.reviewers/bin/mutant.sh <src> <sed-expr> <test>...  # one mutant: scratch copy, 2G scope, 120 s; OOM/timeout = killed
 ```
 
 ## Conventions
