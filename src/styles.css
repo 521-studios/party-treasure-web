@@ -197,3 +197,29 @@ input.coin {
   flex-wrap: wrap;
   gap: 0.4rem 0.8rem;
 }
+
+.trades .trade-list {
+  list-style: none;
+  padding: 0;
+}
+
+.trade-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0;
+}
+
+.offer-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+.offer-form h3,
+.offer-form p {
+  flex-basis: 100%;
+  margin: 0;
+}

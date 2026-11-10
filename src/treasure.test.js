@@ -16,6 +16,11 @@ import {
   moveBody,
   allocationRows,
   isStaleReplay,
+  myOwners,
+  tradeActions,
+  tradeBody,
+  isStaleTrade,
+  tradeItemNames,
   POOL,
 } from './treasure.js'
 
@@ -236,4 +241,56 @@ test('isStaleReplay also spots a replay with other recipients or note', () => {
   assert.equal(isStaleReplay(adjust, { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: 'CHARACTER#1', coins: { gp: -1 } }] }), true)
 
   assert.equal(isStaleReplay({ ...assign, note: 'ruby' }, { kind: 'assign', coins: { gp: 5 }, note: 'gem', allocations: [pool(5), to('CHARACTER#2', 5)] }), true)
+})
+
+test('myOwners: a player acts for their own characters, the GM for everyone', () => {
+  const chars = [
+    { owner: 'CHARACTER#1', userId: '7' },
+    { owner: 'CHARACTER#2', userId: '8' },
+  ]
+  assert.deepEqual(myOwners(chars, 7, false), ['CHARACTER#1'])
+  assert.deepEqual(myOwners(chars, '9', false), [])
+  assert.deepEqual(myOwners(chars, null, false), [])
+  assert.deepEqual(myOwners(chars, null, true), [POOL, 'CHARACTER#1', 'CHARACTER#2'])
+})
+
+test('tradeActions: the receiver accepts or declines, the offerer cancels, resolved gets none', () => {
+  const t = { from: 'CHARACTER#1', to: 'CHARACTER#2', status: 'offered' }
+  assert.deepEqual(tradeActions(t, ['CHARACTER#2']), ['accept', 'decline'])
+  assert.deepEqual(tradeActions(t, ['CHARACTER#1']), ['cancel'])
+  assert.deepEqual(tradeActions(t, ['CHARACTER#3']), [])
+  assert.deepEqual(tradeActions(t, [POOL, 'CHARACTER#1', 'CHARACTER#2']), ['accept', 'decline', 'cancel'])
+  assert.deepEqual(tradeActions({ ...t, status: 'accepted' }, ['CHARACTER#2']), [])
+})
+
+test('tradeBody shapes an offer and refuses what the API would 400', () => {
+  assert.deepEqual(
+    tradeBody({ from: 'CHARACTER#1', to: POOL, itemIds: ['I1', 'I1'], coins: { gp: '5', sp: '' }, note: ' gift ' }, 'U1'),
+    { body: { from: 'CHARACTER#1', to: POOL, coins: { gp: 5 }, client_ulid: 'U1', item_ids: ['I1'], note: 'gift' } },
+  )
+  assert.deepEqual(tradeBody({ from: 'A', to: 'B', itemIds: [], coins: { gp: '2' } }, 'U').body.item_ids, undefined)
+  assert.ok(tradeBody({ from: 'A', to: 'A', coins: { gp: '1' } }, 'U').error)
+  assert.ok(tradeBody({ from: '', to: 'B', coins: { gp: '1' } }, 'U').error)
+  assert.ok(tradeBody({ from: 'A', to: 'B', coins: { gp: '-1' } }, 'U').error)
+  assert.ok(tradeBody({ from: 'A', to: 'B', itemIds: [], coins: { gp: '0' } }, 'U').error)
+})
+
+test('isStaleTrade spots a replayed earlier offer', () => {
+  const body = { from: 'A', to: 'B', coins: { gp: 5 }, item_ids: ['I2', 'I1'] }
+  const same = { from: 'A', to: 'B', coins: { cp: 0, sp: 0, gp: 5, pp: 0 }, item_ids: ['I1', 'I2'] }
+  assert.equal(isStaleTrade(body, same), false)
+  assert.equal(isStaleTrade(body, { ...same, to: 'C' }), true)
+  assert.equal(isStaleTrade(body, { ...same, coins: { gp: 50 } }), true)
+  assert.equal(isStaleTrade(body, { ...same, item_ids: ['I1'] }), true)
+  assert.equal(isStaleTrade({ ...body, note: 'x' }, same), true)
+  assert.equal(isStaleTrade({ from: 'A', to: 'B', coins: { gp: 1 } }, { from: 'A', to: 'B', coins: { gp: 1 } }), false)
+})
+
+test('tradeItemNames uses the viewer\'s own (already masked) items', () => {
+  const items = [
+    { id: 'I1', name: 'Longsword' },
+    { id: 'I2', name: 'a glowing rod', masked: true, identified: false },
+  ]
+  assert.deepEqual(tradeItemNames({ item_ids: ['I1', 'I2', 'GONE'] }, items), ['Longsword', 'a glowing rod', 'an item'])
+  assert.deepEqual(tradeItemNames({}, items), [])
 })

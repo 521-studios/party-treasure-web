@@ -1,0 +1,259 @@
+import { useEffect, useRef, useState } from 'react'
+import { errorMessage, expectShape } from '../api/errors.js'
+import { party } from '../api/party.js'
+import {
+  POOL,
+  MOVE_DENOMS,
+  myOwners,
+  tradeActions,
+  tradeBody,
+  isStaleTrade,
+  tradeItemNames,
+  ownerName,
+  formatCurrency,
+  itemLabel,
+} from '../treasure.js'
+import { ulid } from '../ulid.js'
+
+const blank = () => ({ pp: '', gp: '', sp: '', cp: '' })
+const RECENT = 5 // resolved trades shown under the open ones
+
+// Trades between owners, open to every member. Who may act for which side is the
+// UI's call (myOwners); the API trusts the claimed sides for now. Offers are
+// checked again by the API at accept time, so a stale offer fails there with 409.
+export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
+  const [trades, setTrades] = useState(null)
+  const [error, setError] = useState(null)
+  const [actionError, setActionError] = useState(null) // outlives its row, which a reload may remove
+  const seq = useRef(0) // only the latest reload may land; an older one would resurrect a resolved trade
+  const mine = myOwners(chars, sub, isGM)
+
+  const load = () => {
+    const n = ++seq.current
+    party
+      .listTrades(gameID)
+      .then((t) => {
+        if (n !== seq.current) return
+        setTrades(expectShape(t, 'array', 'the trade list'))
+        setError(null)
+      })
+      .catch((e) => n === seq.current && setError(errorMessage(e)))
+  }
+
+  useEffect(() => {
+    load()
+  }, []) // once per mount: the parent keys this panel by gameID
+
+  // Any trade change can move items and coins: refetch both lists.
+  const changed = () => {
+    load()
+    onRefresh()
+  }
+
+  const open = (trades || []).filter((t) => t.status === 'offered')
+  const recent = (trades || []).filter((t) => t.status !== 'offered').slice(-RECENT).reverse()
+  return (
+    <section className="trades">
+      <h2>Trades</h2>
+      {error ? <p className="error" role="alert">Could not load trades: {error}</p> : null}
+      {trades === null && !error ? <p className="muted">Loading trades…</p> : null}
+      {actionError ? (
+        <p className="error" role="alert">
+          {actionError}
+        </p>
+      ) : null}
+      {trades && !open.length ? <p className="empty">No open trades.</p> : null}
+      <ul className="trade-list">
+        {open.map((t) => (
+          <TradeRow
+            key={t.id}
+            trade={t}
+            gameID={gameID}
+            chars={chars}
+            items={items}
+            actions={tradeActions(t, mine)}
+            onChanged={changed}
+            onError={setActionError}
+          />
+        ))}
+      </ul>
+      {mine.length ? <OfferForm gameID={gameID} chars={chars} items={items} mine={mine} onChanged={changed} /> : null}
+      {recent.length ? (
+        <>
+          <h3>Recent</h3>
+          <ul className="trade-list muted">
+            {recent.map((t) => (
+              <li key={t.id}>
+                <TradeText trade={t} chars={chars} items={items} /> · {t.status}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  )
+}
+
+function TradeText({ trade, chars, items }) {
+  const what = [...tradeItemNames(trade, items), ...(formatCurrency(trade.coins) === '—' ? [] : [formatCurrency(trade.coins)])]
+  return (
+    <>
+      {ownerName(trade.from, chars)} → {ownerName(trade.to, chars)}: {what.join(', ')}
+      {trade.note ? ` (${trade.note})` : ''}
+    </>
+  )
+}
+
+const LABELS = { accept: 'Accept', decline: 'Decline', cancel: 'Cancel offer' }
+
+function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) {
+  const [busy, setBusy] = useState(false)
+  const act = (action) => {
+    setBusy(true)
+    onError(null)
+    party
+      .resolveTrade(gameID, trade.id, action)
+      .then(() => onChanged())
+      .catch((e) => {
+        onError(`Could not ${LABELS[action].toLowerCase()} the trade: ${errorMessage(e)}`)
+        onChanged() // a 409 means it already moved on: show where it is now
+      })
+      .finally(() => setBusy(false))
+  }
+  return (
+    <li className="trade-row">
+      <TradeText trade={trade} chars={chars} items={items} />{' '}
+      {actions.map((a) => (
+        <button key={a} disabled={busy} onClick={() => act(a)}>
+          {LABELS[a]}
+        </button>
+      ))}
+    </li>
+  )
+}
+
+// A new offer. One client_ulid per attempt, reused on retry (a lost response
+// replays instead of offering twice), fresh after a success; an answer that
+// isn't the offer just sent means an earlier attempt landed and edits weren't applied.
+function OfferForm({ gameID, chars, items, mine, onChanged }) {
+  const [from, setFrom] = useState(mine[0])
+  const [to, setTo] = useState('')
+  const [itemIds, setItemIds] = useState([])
+  const [coins, setCoins] = useState(blank)
+  const [note, setNote] = useState('')
+  const [clientUlid, setClientUlid] = useState(ulid)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [stale, setStale] = useState(false)
+
+  const owners = [POOL, ...chars.map((c) => c.owner)]
+  const held = (items || []).filter((it) => it.status !== 'sold' && (it.owner || POOL) === from)
+  const pickFrom = (o) => {
+    setFrom(o)
+    setItemIds([]) // items belong to the old side
+    if (to === o) setTo('')
+  }
+  const toggle = (id) => setItemIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+
+  const submit = (e) => {
+    e.preventDefault()
+    // Only items the From side still holds: a reload may have dropped a checked one
+    // from the list, and it must not ride along unseen.
+    const visible = itemIds.filter((id) => held.some((it) => it.id === id))
+    const { body, error: bad } = tradeBody({ from, to, itemIds: visible, coins, note }, clientUlid)
+    if (bad) {
+      setError(bad)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setStale(false)
+    party
+      .offerTrade(gameID, body)
+      .then((res) => {
+        const replayed = isStaleTrade(body, expectShape(res, 'object', 'the trade offer'))
+        setStale(replayed)
+        if (!replayed) {
+          setItemIds([])
+          setCoins(blank())
+          setNote('')
+        }
+        setClientUlid(ulid())
+      })
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => {
+        setBusy(false)
+        onChanged()
+      })
+  }
+
+  return (
+    <form className="offer-form" onSubmit={submit}>
+      <h3>Offer a trade</h3>
+      <label>
+        From{' '}
+        <select value={from} disabled={busy || mine.length === 1} onChange={(e) => pickFrom(e.target.value)}>
+          {mine.map((o) => (
+            <option key={o} value={o}>
+              {ownerName(o, chars)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        To{' '}
+        <select value={to} disabled={busy} onChange={(e) => setTo(e.target.value)}>
+          <option value="">Pick…</option>
+          {owners
+            .filter((o) => o !== from)
+            .map((o) => (
+              <option key={o} value={o}>
+                {ownerName(o, chars)}
+              </option>
+            ))}
+        </select>
+      </label>
+      {held.length ? (
+        <fieldset className="among" disabled={busy}>
+          <legend>Items</legend>
+          {held.map((it) => (
+            <label key={it.id}>
+              <input type="checkbox" checked={itemIds.includes(it.id)} onChange={() => toggle(it.id)} /> {itemLabel(it).text}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      <div className="coins">
+        {MOVE_DENOMS.map((d) => (
+          <label key={d}>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              className="coin"
+              value={coins[d]}
+              disabled={busy}
+              onChange={(e) => setCoins((c) => ({ ...c, [d]: e.target.value }))}
+            />{' '}
+            {d}
+          </label>
+        ))}
+      </div>
+      <input type="text" placeholder="Note (optional)" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
+      <button type="submit" disabled={busy}>
+        {busy ? 'Offering…' : 'Offer'}
+      </button>
+      {stale ? (
+        <p className="error" role="alert">
+          An earlier offer had already gone through (see the list); your edits were not applied. Press Offer again to make
+          the edited offer as a new one.
+        </p>
+      ) : null}
+      {error ? (
+        <p className="error" role="alert">
+          Could not offer: {error}
+        </p>
+      ) : null}
+    </form>
+  )
+}

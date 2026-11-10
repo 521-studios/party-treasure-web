@@ -182,3 +182,61 @@ export function isStaleReplay(body, entry) {
   const want = body.kind === 'split' ? body.among : [body.kind === 'assign' ? body.to : body.owner]
   return owners(got) !== owners(want)
 }
+
+// The owners this viewer may act for in trades. The API has no user→character
+// mapping yet (any member may claim any side), so this is the UI's restriction,
+// not enforcement: a player acts for their own characters, the GM for everyone.
+export function myOwners(chars, sub, isGM) {
+  if (isGM) return [POOL, ...chars.map((c) => c.owner)]
+  const me = sub == null ? null : String(sub)
+  return chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner)
+}
+
+// Which buttons an open trade gets for this viewer: the receiving side accepts or
+// declines, the offering side cancels. Resolved trades get none.
+export function tradeActions(trade, mine) {
+  if (trade.status !== 'offered') return []
+  const out = []
+  if (mine.includes(trade.to)) out.push('accept', 'decline')
+  if (mine.includes(trade.from)) out.push('cancel')
+  return out
+}
+
+// The POST /trades body, or { error }. The API re-checks ownership and coverage
+// at offer and accept time; this only shapes the request and refuses what it 400s.
+export function tradeBody({ from, to, itemIds, coins, note }, clientUlid) {
+  if (!from || !to) return { error: 'Pick who gives and who receives.' }
+  if (from === to) return { error: 'A trade needs two different sides.' }
+  const c = {}
+  for (const d of MOVE_DENOMS) {
+    const v = coinField(coins[d])
+    if (v === null) return { error: 'Coin amounts must be whole numbers, 0 or more.' }
+    if (v) c[d] = v
+  }
+  const ids = [...new Set(itemIds || [])]
+  if (!ids.length && !Object.keys(c).length) return { error: 'Offer at least one item or some coins.' }
+  const body = { from, to, coins: c, client_ulid: clientUlid }
+  if (ids.length) body.item_ids = ids
+  if (note?.trim()) body.note = note.trim()
+  return { body }
+}
+
+// An offer answered with a different trade than the one just sent: the
+// client_ulid replayed an earlier offer that had landed, and edits weren't applied.
+export function isStaleTrade(body, trade) {
+  if (!trade || trade.from !== body.from || trade.to !== body.to) return true
+  if (MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (trade.coins?.[d] || 0))) return true
+  if ((body.note || '') !== (trade.note || '')) return true
+  const ids = (list) => [...(list || [])].sort().join('|')
+  return ids(body.item_ids) !== ids(trade.item_ids)
+}
+
+// A trade's items by display name, from the treasure the viewer already has (so
+// masking is whatever the API applied there). An id the list no longer has
+// (moved or sold since) shows as "an item".
+export function tradeItemNames(trade, items) {
+  return (trade.item_ids || []).map((id) => {
+    const it = (items || []).find((x) => x.id === id)
+    return it ? itemLabel(it).text : 'an item'
+  })
+}
