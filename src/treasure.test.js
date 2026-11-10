@@ -10,6 +10,8 @@ import {
   balanceRows,
   refSource,
   cpToCoins,
+  saleOfferCp,
+  coinField,
 } from './treasure.js'
 
 test('itemLabel uses the name when present', () => {
@@ -132,4 +134,27 @@ test('replaceItem swaps only the matching item and keeps the rest of the state',
 
 test('replaceItem leaves null state alone (campaign switched mid-update)', () => {
   assert.equal(replaceItem(null, { id: 'a' }), null)
+})
+
+test('saleOfferCp is unit price × qty × sale_percent, floored', () => {
+  // Derived item: the ref's composed price_cp wins over the entry price.
+  assert.equal(saleOfferCp({ ref: { price_cp: 1000, base: {}, json: {} }, qty: 2, sale_percent: 50 }, 99), 1000)
+  // Catalog item: the caller's resolved entry price.
+  assert.equal(saleOfferCp({ ref: { game_id: 'Equipment:1' }, qty: 1, sale_percent: 50 }, 333), 166)
+  // Freeform loot: value_cp, at 100% (pure treasure).
+  assert.equal(saleOfferCp({ ref: { json: { name: 'Ruby', value_cp: 5000 } }, qty: 3, sale_percent: 100 }, null), 15000)
+  // A derived item's stat block value_cp is not a price; fall back to the entry.
+  assert.equal(saleOfferCp({ ref: { base: {}, json: { value_cp: 7 } }, qty: 1, sale_percent: 100 }, 40), 40)
+  // 0% is a real percent, not "unset".
+  assert.equal(saleOfferCp({ ref: { price_cp: 1000 }, qty: 1, sale_percent: 0 }, null), 0)
+  // No fixed price anywhere → null (the GM types it).
+  assert.equal(saleOfferCp({ ref: { game_id: 'Equipment:1' }, qty: 1, sale_percent: 50 }, null), null)
+})
+
+test('coinField accepts blank or a whole number, rejects the rest', () => {
+  assert.equal(coinField(''), 0)
+  assert.equal(coinField(' 12 '), 12)
+  assert.equal(coinField('-1'), null)
+  assert.equal(coinField('1.5'), null)
+  assert.equal(coinField('abc'), null)
 })

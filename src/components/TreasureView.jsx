@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 
-// The party's treasure, read-only: balances for the pool and every character
+// The party's treasure: balances for the pool and every character
 // (always visible), then my items, the pool's, and everyone else's. Clicking a name
 // opens its detail (ItemCard) in place. Masking is the API's job — a player's
 // masked-unidentified items arrive with the identity already stripped.
@@ -15,6 +15,9 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [error, setError] = useState(null)
   const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
   const [openID, setOpenID] = useState(null)
+  const [refreshError, setRefreshError] = useState(null)
+  const current = useRef(gameID) // the campaign on screen, for late refresh responses
+  current.current = gameID
 
   useEffect(() => {
     let alive = true
@@ -22,6 +25,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setError(null)
     setRosterError(null)
     setOpenID(null)
+    setRefreshError(null)
     setChars([])
     party
       .getTreasure(gameID)
@@ -41,6 +45,20 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const groups = groupItems(data.items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
   const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
+  // Refetch in place (no loading flash) so balances come from the server's ledger;
+  // the client never re-derives them.
+  const onRefresh = () => {
+    setRefreshError(null)
+    const g = gameID
+    party
+      .getTreasure(g)
+      .then((d) => current.current === g && setData(expectShape(d, 'object', 'the treasure API')))
+      .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
+  }
+  const onSold = (sold) => {
+    onItemChange(sold)
+    onRefresh()
+  }
   const list = (items, showOwner) => (
     <ItemList
       items={items}
@@ -51,6 +69,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
       openID={openID}
       onToggle={toggle}
       onItemChange={onItemChange}
+      onSold={onSold}
+      onRefresh={onRefresh}
     />
   )
 
@@ -59,6 +79,11 @@ export default function TreasureView({ gameID, isGM, sub }) {
       {rosterError ? (
         <p className="error" role="alert">
           Could not load the party roster ({rosterError}), so character names and My items are unavailable.
+        </p>
+      ) : null}
+      {refreshError ? (
+        <p className="error" role="alert">
+          Could not refresh the treasure ({refreshError}). Reload to see current balances.
         </p>
       ) : null}
       <table className="balances">
@@ -92,7 +117,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   )
 }
 
-function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange }) {
+function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
       {items.map((it) => {
@@ -113,7 +138,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
             </div>
             {open ? (
               <div className="item-detail">
-                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} />
+                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
               </div>
             ) : null}
           </li>

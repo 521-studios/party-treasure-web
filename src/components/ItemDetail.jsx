@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ItemCard } from '@521studios/pfsrd2-display'
+import { ItemCard, itemPriceCp } from '@521studios/pfsrd2-display'
 import { errorMessage, expectItem, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { isHidden, refSource, formatCurrency, cpToCoins } from '../treasure.js'
+import { isHidden, refSource, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
+import { ulid } from '../ulid.js'
 
 // The opened item's detail: the library ItemCard for a catalog or derived item, the
 // masked card (label only) when the identity is withheld, or name + value for
 // freeform loot. A hidden item is never fetched — refSource fails closed for players.
-export default function ItemDetail({ item, isGM, gameID, onItemChange }) {
+// A GM also gets the sale controls.
+export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, onRefresh }) {
   const src = refSource(item, isGM)
   const [entry, setEntry] = useState(null)
   const [error, setError] = useState(null)
@@ -31,26 +33,239 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange }) {
     return <ItemCard masked maskLabel={item.mask_label || item.name} />
   }
 
-  if (src.kind === 'none') return <p className="muted">No details recorded for this item.</p>
+  const data = src.kind === 'json' ? src.data : entry
+  const offerCp = saleOfferCp(item, data ? itemPriceCp(data) : null)
+  // Why there's no prefill: still loading, the lookup failed, or no fixed price.
+  const priceStatus =
+    offerCp != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
+  const sale = isGM ? (
+    <SaleControls
+      item={item}
+      gameID={gameID}
+      offerCp={offerCp}
+      priceStatus={priceStatus}
+      onItemChange={onItemChange}
+      onSold={onSold}
+      onRefresh={onRefresh}
+    />
+  ) : null
+
+  if (src.kind === 'none') {
+    return (
+      <>
+        {sale}
+        <p className="muted">No details recorded for this item.</p>
+      </>
+    )
+  }
 
   if (src.kind === 'custom') {
     const cp = src.data.value_cp
     return (
-      <div className="item-detail-custom">
-        <strong>{src.data.name || item.name}</strong>
-        {cp ? <span className="muted"> · {formatCurrency(cpToCoins(cp))}</span> : null}
-      </div>
+      <>
+        {sale}
+        <div className="item-detail-custom">
+          <strong>{src.data.name || item.name}</strong>
+          {cp ? <span className="muted"> · {formatCurrency(cpToCoins(cp))}</span> : null}
+        </div>
+      </>
     )
   }
 
-  const data = src.kind === 'json' ? src.data : entry
   return (
     <>
       {isGM && isHidden(item) ? <IdentifyControl item={item} gameID={gameID} onItemChange={onItemChange} /> : null}
+      {sale}
       {error ? <p className="error" role="alert">Could not load item: {error}</p> : null}
       {!data && !error ? <p className="muted">Loading item…</p> : null}
       {data ? <ItemCard data={data} /> : null}
     </>
+  )
+}
+
+// GM only: the for-sale flag and sale percent save as soon as they change (no Save
+// button); the PATCH returns the full item, which replaces this one in the list.
+// Pure treasure always sells at 100%, so its percent is locked.
+function SaleControls({ item, gameID, offerCp, priceStatus, onItemChange, onSold, onRefresh }) {
+  const [pct, setPct] = useState(String(item.sale_percent))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [selling, setSelling] = useState(false)
+  const pure = item.sale_class === 'pure_treasure'
+
+  useEffect(() => setPct(String(item.sale_percent)), [item.sale_percent])
+
+  const save = (body) => {
+    setBusy(true)
+    setError(null)
+    party
+      .updateItem(gameID, item.id, body)
+      .then((res) => onItemChange(expectItem(res, item.id, 'the item update')))
+      .catch((e) => {
+        setError(errorMessage(e))
+        setPct(String(item.sale_percent)) // show what is actually saved
+      })
+      .finally(() => setBusy(false))
+  }
+
+  const commitPct = () => {
+    const n = coinField(pct)
+    if (pct.trim() === '' || n === null) {
+      setError('Sale percent must be a whole number, 0 or more.')
+      setPct(String(item.sale_percent))
+      return
+    }
+    if (n !== item.sale_percent) save({ sale_percent: n })
+  }
+
+  return (
+    <div className="sale-controls">
+      <label>
+        <input
+          type="checkbox"
+          checked={!!item.for_sale}
+          disabled={busy || selling}
+          onChange={(e) => save({ for_sale: e.target.checked })}
+        />{' '}
+        For sale
+      </label>
+      <label title={pure ? 'Pure treasure always sells at 100%' : undefined}>
+        Sells at{' '}
+        <input
+          type="number"
+          min="0"
+          step="1"
+          className="pct"
+          value={pure ? '100' : pct}
+          disabled={busy || pure || selling}
+          onChange={(e) => setPct(e.target.value)}
+          onBlur={commitPct}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        %
+      </label>
+      {selling ? null : (
+        <button onClick={() => setSelling(true)} disabled={busy}>
+          Sell…
+        </button>
+      )}
+      {error ? (
+        <span className="error" role="alert">
+          {' '}
+          Could not save: {error}
+        </span>
+      ) : null}
+      {selling ? (
+        <SellForm
+          item={item}
+          gameID={gameID}
+          offerCp={offerCp}
+          priceStatus={priceStatus}
+          onSold={onSold}
+          onRefresh={onRefresh}
+          onCancel={() => setSelling(false)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+const SELL_DENOMS = ['gp', 'sp', 'cp']
+
+const prefill = (cp) => {
+  if (cp == null) return { gp: '', sp: '', cp: '' }
+  const c = cpToCoins(cp)
+  return { gp: String(c.gp), sp: String(c.sp), cp: String(c.cp) }
+}
+
+const PRICE_NOTES = {
+  loading: 'Loading the list price…',
+  failed: 'Could not load the list price; enter the sale amount.',
+  none: 'No list price for this item; enter the sale amount.',
+}
+
+// The GM confirms (or edits) the prefilled price. One client_ulid per form, never
+// remounted while open: a retry reuses it, so a sale whose response was lost
+// replays instead of paying the owner twice. The sale controls above are locked
+// while this is open, so the offer only changes when the entry price loads late.
+function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCancel }) {
+  const [clientUlid] = useState(ulid)
+  const [coins, setCoins] = useState(() => prefill(offerCp))
+  const [touched, setTouched] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    if (!touched && offerCp != null) setCoins(prefill(offerCp))
+  }, [offerCp]) // a late price fills the form, never over the GM's edits
+
+  const submit = (e) => {
+    e.preventDefault()
+    // No prefill means blank fields; a sale is irreversible, so blank is not "0".
+    if (SELL_DENOMS.every((d) => String(coins[d]).trim() === '')) {
+      setError('Enter the sale amount (0 is allowed).')
+      return
+    }
+    const parsed = Object.fromEntries(SELL_DENOMS.map((d) => [d, coinField(coins[d])]))
+    if (Object.values(parsed).some((v) => v === null)) {
+      setError('Coin amounts must be whole numbers, 0 or more.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    const body = { client_ulid: clientUlid, coins: parsed }
+    if (note.trim()) body.note = note.trim()
+    party
+      .sellItem(gameID, item.id, body)
+      .then((res) => onSold(expectItem(expectShape(res, 'object', 'the sale').item, item.id, 'the sale')))
+      .catch((err) => {
+        setError(errorMessage(err))
+        setBusy(false)
+        onRefresh() // the sale may have landed (409 already sold, or a bad 201 body): show the truth
+      })
+  }
+
+  return (
+    <form className="sell-form" onSubmit={submit}>
+      {offerCp == null ? <p className="muted">{PRICE_NOTES[priceStatus]}</p> : null}
+      {SELL_DENOMS.map((d) => (
+        <label key={d}>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            className="coin"
+            value={coins[d]}
+            disabled={busy}
+            onChange={(e) => {
+              setTouched(true)
+              setCoins((c) => ({ ...c, [d]: e.target.value }))
+            }}
+          />{' '}
+          {d}
+        </label>
+      ))}
+      <input
+        type="text"
+        placeholder="Note (optional)"
+        value={note}
+        disabled={busy}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <button type="submit" disabled={busy || priceStatus === 'loading'}>
+        {busy ? 'Selling…' : 'Confirm sale'}
+      </button>
+      <button type="button" onClick={onCancel} disabled={busy}>
+        Cancel
+      </button>
+      <p className="muted">The coins go to whoever holds the item: the party pool for pool loot.</p>
+      {error ? (
+        <p className="error" role="alert">
+          Could not sell: {error}
+        </p>
+      ) : null}
+    </form>
   )
 }
 

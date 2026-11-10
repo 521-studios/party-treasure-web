@@ -13,6 +13,13 @@ export const party = {
   updateItem: (gameID, itemID, body, opts) =>
     request('PATCH', `/api/party/parties/${gameID}/items/${itemID}`, { body, ...opts }),
 
+  // GM only. Marks the item sold and credits coins to its owner, atomically.
+  // body = { client_ulid, coins: {gp, sp, cp}, note? }. Reusing a client_ulid is a
+  // replay: the API returns the first sale instead of paying twice. Returns
+  // { item, ledger }.
+  sellItem: (gameID, itemID, body, opts) =>
+    request('POST', `/api/party/parties/${gameID}/items/${itemID}/sell`, { body, ...opts }),
+
   // --- later slices (do not call yet) ---
   // createRelease: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/releases`, { body, ...opts }),
   // createLedger:  (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/ledger`, { body, ...opts }),

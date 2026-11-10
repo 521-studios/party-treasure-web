@@ -98,3 +98,23 @@ export function refSource(item, isGM) {
 export function cpToCoins(cp) {
   return { gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 }
 }
+
+// The prefilled sale price for the whole stack, in copper: unit price × qty ×
+// sale_percent (the API already pins pure treasure at 100). The unit price is the
+// ref's composed price_cp, freeform loot's value_cp, or entryCp (the pfsrd2 entry's
+// price, which the caller resolves). null when nothing has a fixed price, so the GM
+// types the amount.
+export function saleOfferCp(item, entryCp) {
+  const ref = item.ref || {}
+  const unit = ref.price_cp ?? (ref.base ? null : ref.json?.value_cp) ?? entryCp
+  if (unit == null) return null
+  return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100)
+}
+
+// A sell-form coin field → a non-negative whole number, or null if it isn't one.
+// Blank counts as 0.
+export function coinField(text) {
+  const s = String(text ?? '').trim()
+  if (s === '') return 0
+  return /^\d+$/.test(s) ? Number(s) : null
+}

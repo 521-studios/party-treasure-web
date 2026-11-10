@@ -15,3 +15,17 @@ test('updateItem PATCHes only the given fields to the item path', async () => {
   assert.equal(calls[0].opts.body, '{"identified":true}')
   assert.ok(calls[0].opts.headers['x-amz-content-sha256'])
 })
+
+test('sellItem POSTs the sale body to the item sell path', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 201, text: async () => '{"item":{"id":"i1","status":"sold"},"ledger":{"id":"U1"}}' }
+  }
+  const body = { client_ulid: 'U1', coins: { gp: 5 } }
+  const out = await party.sellItem('g1', 'i1', body, { tokenProvider: async () => 't', fetchImpl })
+  assert.equal(out.item.status, 'sold')
+  assert.match(calls[0].url, /\/api\/party\/parties\/g1\/items\/i1\/sell$/)
+  assert.equal(calls[0].opts.method, 'POST')
+  assert.equal(calls[0].opts.body, JSON.stringify(body))
+})
