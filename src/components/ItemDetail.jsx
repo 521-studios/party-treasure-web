@@ -27,8 +27,7 @@ export default function ItemDetail({ item, isGM }) {
   }, [src.kind, src.gameId])
 
   if (src.kind === 'hidden') {
-    // ponytail: data={{}} until pfsrd2-display ghfy lets masked render without data.
-    return <ItemCard data={{}} masked maskLabel={item.mask_label || item.name} />
+    return <ItemCard masked maskLabel={item.mask_label || item.name} />
   }
 
   if (src.kind === 'none') return <p className="muted">No details recorded for this item.</p>
