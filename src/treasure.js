@@ -1,17 +1,22 @@
 // Pure display helpers for the treasure view. Kept out of the component so the
-// label/mask and currency logic is unit-tested without a DOM.
+// label/mask, ownership and currency logic is unit-tested without a DOM.
 
 const DENOMS = ['pp', 'gp', 'sp', 'cp'] // high → low, PF2e order
 
-// How an item's name shows in the list. A masked item whose identity the API has
-// NOT revealed arrives with name === '' (identity stripped for non-GM viewers);
-// fall back to its mask_label ("a glowing rod"). isMasked drives the italic style.
+export const POOL = 'POOL' // party-treasure-api's owner sentinel for unassigned loot
+
+// The real identity is hidden from this viewer. party-treasure-api blanks the ref
+// and swaps the name for the mask label for non-GM viewers; a GM still gets the
+// real item but should see that players don't.
+export function isHidden(item) {
+  return !!item.masked && !item.identified
+}
+
+// How an item's name shows in the list. isMasked drives the italic style.
 export function itemLabel(item) {
   const name = (item.name || '').trim()
-  if (name) return { text: name, isMasked: false }
-  const label = (item.mask_label || '').trim()
-  if (label) return { text: label, isMasked: true }
-  return { text: 'Unknown item', isMasked: true }
+  const text = name || (item.mask_label || '').trim() || 'Unknown item'
+  return { text, isMasked: isHidden(item) || !name }
 }
 
 // Currency object → "1 pp 12 gp 5 sp" (omit zero denominations). Empty → "—".
@@ -19,4 +24,70 @@ export function formatCurrency(coins) {
   if (!coins) return '—'
   const parts = DENOMS.filter((d) => coins[d]).map((d) => `${coins[d]} ${d}`)
   return parts.length ? parts.join(' ') : '—'
+}
+
+// lets-roll roster → { owner: "CHARACTER#<id>", name, userId }. Rows without a
+// character_id can't own anything, so they're dropped (no "CHARACTER#null").
+export function characters(members) {
+  return (members || []).filter((m) => m.character_id != null).map((m) => ({
+    owner: `CHARACTER#${m.character_id}`,
+    name: m.character_name || m.username || `Character ${m.character_id}`,
+    userId: m.user_id == null ? null : String(m.user_id),
+  }))
+}
+
+// Owner key → display name. Unknown characters (left the game) keep their key.
+export function ownerName(owner, chars) {
+  if (owner === POOL) return 'Party pool'
+  return chars.find((c) => c.owner === owner)?.name || owner
+}
+
+// Split held items into the viewer's, the pool's, and other characters'. `sub` is
+// the OIDC subject (the lets-roll user id). Sold items are gone; they're dropped.
+export function groupItems(items, chars, sub) {
+  const me = sub == null ? null : String(sub) // never let a missing id match another missing id
+  const mine = new Set(chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner))
+  const groups = { mine: [], pool: [], others: [] }
+  for (const it of items || []) {
+    if (it.status === 'sold') continue
+    const owner = it.owner || POOL
+    if (owner === POOL) groups.pool.push(it)
+    else if (mine.has(owner)) groups.mine.push(it)
+    else groups.others.push(it)
+  }
+  return groups
+}
+
+// Balance rows, always shown: the pool first, then every character (zero if no
+// ledger entry yet), then any owner the ledger knows that the roster doesn't.
+export function balanceRows(balances, chars) {
+  const b = balances || {}
+  const rows = [{ owner: POOL, name: 'Party pool', coins: b[POOL] }]
+  for (const c of chars) rows.push({ owner: c.owner, name: c.name, coins: b[c.owner] })
+  for (const owner of Object.keys(b)) {
+    if (!rows.some((r) => r.owner === owner)) rows.push({ owner, name: owner, coins: b[owner] })
+  }
+  return rows
+}
+
+// What the detail view can render for an item's ref (the shared ContentRef shape):
+//   hidden  → nothing; identity withheld (ref blanked for non-GM viewers)
+//   fetch   → pristine catalog item; GET the full entry by game_id
+//   json    → derived item; ref.json is the resolved stat block
+//   custom  → freeform loot ({ name, value_cp }); no stat block to show
+//   none    → nothing to show (empty or unrecognised ref on a visible item)
+// Fails closed: a hidden item for a non-GM is never resolved, even if a ref came back.
+export function refSource(item, isGM) {
+  if (!isGM && isHidden(item)) return { kind: 'hidden' }
+  const ref = item.ref || {}
+  if (ref.game_id) return { kind: 'fetch', gameId: ref.game_id }
+  if (ref.json && ref.base) return { kind: 'json', data: ref.json }
+  if (ref.json) return { kind: 'custom', data: ref.json }
+  return { kind: 'none' }
+}
+
+// Copper → gp/sp/cp for display (custom loot stores value_cp). No pp: prices read
+// in gp, like the books.
+export function cpToCoins(cp) {
+  return { gp: Math.floor(cp / 100), sp: Math.floor((cp % 100) / 10), cp: cp % 10 }
 }

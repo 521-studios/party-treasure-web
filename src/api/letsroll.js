@@ -29,12 +29,21 @@ async function parseBody(res) {
   }
 }
 
-// GET ${authority}/api/v1/games -> [{ id, name, gm_user_id, am_gm }]
-export async function fetchGames({ tokenProvider = getToken, fetchImpl = fetch } = {}) {
+// Authenticated GET against lets-roll's /api/v1.
+async function letsRollGet(path, { tokenProvider = getToken, fetchImpl = fetch } = {}) {
   const token = await tokenProvider()
-  const res = await fetchImpl(`${config.authority}/api/v1/games`, {
+  const res = await fetchImpl(`${config.authority}/api/v1${path}`, {
     headers: { Accept: 'application/json', ...letsRollHeaders(token) },
   })
   if (!res.ok) throw new LetsRollError(res.status, await parseBody(res))
   return parseBody(res)
 }
+
+// GET /api/v1/games -> [{ id, name, gm_user_id, am_gm }]
+export const fetchGames = (opts) => letsRollGet('/games', opts)
+
+// GET /api/v1/games/{id}/members -> [{ user_id, username, character_id, character_name }]
+// The party roster: maps item/balance owners ("CHARACTER#<id>") to names, and to the
+// viewer's own characters (user_id === the OIDC sub).
+export const fetchMembers = (gameID, opts) =>
+  letsRollGet(`/games/${encodeURIComponent(gameID)}/members`, opts)

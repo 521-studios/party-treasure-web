@@ -1,25 +1,35 @@
 import { useEffect, useState } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, expectShape } from '../api/errors.js'
+import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
-import { itemLabel, formatCurrency } from '../treasure.js'
+import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows } from '../treasure.js'
+import ItemDetail from './ItemDetail.jsx'
 
-// The party pool: coin balances + held items. Both roles see this; a non-GM
-// viewer's masked-unidentified items arrive with identity stripped (the API
-// masks server-side), so we render exactly what we get — itemLabel falls back to
-// the mask label. Resolving item refs to full stat blocks (ItemCard) is a later
-// slice; for now a compact row per item.
-export default function TreasureView({ gameID, isGM }) {
+// The party's treasure, read-only: balances for the pool and every character
+// (always visible), then my items, the pool's, and everyone else's. Clicking a name
+// opens its detail (ItemCard) in place. Masking is the API's job — a player's
+// masked-unidentified items arrive with the identity already stripped.
+export default function TreasureView({ gameID, isGM, sub }) {
   const [data, setData] = useState(null) // null = loading
+  const [chars, setChars] = useState([])
   const [error, setError] = useState(null)
+  const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
+  const [openID, setOpenID] = useState(null)
 
   useEffect(() => {
     let alive = true
     setData(null)
     setError(null)
+    setRosterError(null)
+    setOpenID(null)
+    setChars([])
     party
       .getTreasure(gameID)
-      .then((d) => alive && setData(d))
+      .then((d) => alive && setData(expectShape(d, 'object', 'the treasure API')))
       .catch((e) => alive && setError(errorMessage(e)))
+    fetchMembers(gameID)
+      .then((members) => alive && setChars(characters(expectShape(members, 'array', 'the party roster'))))
+      .catch((e) => alive && setRosterError(errorMessage(e)))
     return () => {
       alive = false
     }
@@ -28,34 +38,77 @@ export default function TreasureView({ gameID, isGM }) {
   if (error) return <p className="error" role="alert">Could not load treasure: {error}</p>
   if (data === null) return <p className="muted">Loading treasure…</p>
 
-  const items = data.items || []
-  const pool = data.balances?.POOL
+  const groups = groupItems(data.items, chars, sub)
+  const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
+  const list = (items, showOwner) => (
+    <ItemList items={items} isGM={isGM} chars={chars} showOwner={showOwner} openID={openID} onToggle={toggle} />
+  )
 
   return (
     <section className="treasure">
-      <div className="balances">
-        <strong>Pool:</strong> <span>{formatCurrency(pool)}</span>
-      </div>
+      {rosterError ? (
+        <p className="error" role="alert">
+          Could not load the party roster ({rosterError}), so character names and My items are unavailable.
+        </p>
+      ) : null}
+      <table className="balances">
+        <tbody>
+          {balanceRows(data.balances, chars).map((r) => (
+            <tr key={r.owner}>
+              <th scope="row">{r.name}</th>
+              <td>{formatCurrency(r.coins)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-      {items.length === 0 ? (
-        <p className="empty">No treasure in the pool yet.</p>
-      ) : (
-        <ul className="item-list">
-          {items.map((it) => {
-            const label = itemLabel(it)
-            return (
-              <li key={it.id} className={label.isMasked ? 'item-row masked' : 'item-row'}>
-                <span className="name">{label.text}</span>
-                {it.qty > 1 ? <span className="muted">×{it.qty}</span> : null}
-                <span className="meta">
-                  {it.status}
-                  {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {groups.mine.length ? (
+        <>
+          <h2>My items</h2>
+          {list(groups.mine, true)}
+        </>
+      ) : null}
+
+      <h2>Party pool</h2>
+      {groups.pool.length ? list(groups.pool, false) : <p className="empty">No treasure in the pool yet.</p>}
+
+      {groups.others.length ? (
+        <>
+          <h2>Held by others</h2>
+          {list(groups.others, true)}
+        </>
+      ) : null}
     </section>
+  )
+}
+
+function ItemList({ items, isGM, chars, showOwner, openID, onToggle }) {
+  return (
+    <ul className="item-list">
+      {items.map((it) => {
+        const label = itemLabel(it)
+        const open = openID === it.id
+        return (
+          <li key={it.id} className={label.isMasked ? 'item-row masked' : 'item-row'}>
+            <div className="item-head">
+              <button className="link name" aria-expanded={open} onClick={() => onToggle(it.id)}>
+                {label.text}
+              </button>
+              {it.qty > 1 ? <span className="muted">×{it.qty}</span> : null}
+              <span className="meta">
+                {showOwner ? ownerName(it.owner, chars) : it.status}
+                {it.for_sale ? ' · for sale' : ''}
+                {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
+              </span>
+            </div>
+            {open ? (
+              <div className="item-detail">
+                <ItemDetail item={it} isGM={isGM} />
+              </div>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

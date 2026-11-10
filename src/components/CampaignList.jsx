@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchGames } from '../api/letsroll.js'
 
 // Lists every campaign the signed-in user belongs to. Unlike the GM-only
@@ -13,7 +13,7 @@ export default function CampaignList({ onSelect, selectedId }) {
   useEffect(() => {
     let alive = true
     fetchGames()
-      .then((gs) => alive && setGames(gs))
+      .then((gs) => alive && setGames(expectShape(gs, 'array', 'lets-roll campaigns')))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
