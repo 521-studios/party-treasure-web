@@ -5,3 +5,12 @@ export function errorMessage(e) {
   if (e && e.body && typeof e.body === 'object' && e.body.error) return e.body.error
   return (e && e.message) || String(e)
 }
+
+// A 200 with an empty or non-JSON body parses to null or text. Treat that as a
+// failure so the view shows an error instead of "Loading…" forever.
+export function expectShape(value, shape, what) {
+  const ok =
+    shape === 'array' ? Array.isArray(value) : value !== null && typeof value === 'object' && !Array.isArray(value)
+  if (!ok) throw new Error(`empty or malformed response from ${what}`)
+  return value
+}

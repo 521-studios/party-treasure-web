@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ItemCard } from '@521studios/pfsrd2-display'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, expectShape } from '../api/errors.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { isHidden, refSource, formatCurrency, cpToCoins } from '../treasure.js'
 
@@ -19,11 +19,7 @@ export default function ItemDetail({ item, isGM }) {
     setError(null)
     pfsrd2
       .entryFull(src.gameId)
-      .then((e) => {
-        if (!alive) return
-        if (e && typeof e === 'object') setEntry(e)
-        else setError('empty response from the item lookup') // 200 with no JSON body
-      })
+      .then((e) => alive && setEntry(expectShape(e, 'object', 'the item lookup')))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false

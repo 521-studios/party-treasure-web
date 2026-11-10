@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { errorMessage } from '../api/errors.js'
+import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows } from '../treasure.js'
@@ -25,10 +25,10 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setChars([])
     party
       .getTreasure(gameID)
-      .then((d) => alive && setData(d))
+      .then((d) => alive && setData(expectShape(d, 'object', 'the treasure API')))
       .catch((e) => alive && setError(errorMessage(e)))
     fetchMembers(gameID)
-      .then((members) => alive && setChars(characters(members)))
+      .then((members) => alive && setChars(characters(expectShape(members, 'array', 'the party roster'))))
       .catch((e) => alive && setRosterError(errorMessage(e)))
     return () => {
       alive = false
