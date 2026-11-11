@@ -9,6 +9,7 @@ import {
   groupItems,
   balanceRows,
   refSource,
+  variantIndex,
   cpToCoins,
   saleOfferCp,
   coinField,
@@ -431,4 +432,14 @@ test('resolveNames keeps found names and counts throws and nameless answers as f
   const out = await resolveNames(['a', 'b', 'c', 'd', 'e'], lookup)
   assert.deepEqual(out, { names: { a: 'Rope' }, failed: ['b', 'c', 'd', 'e'] })
   assert.deepEqual(await resolveNames([], lookup), { names: {}, failed: [] })
+})
+
+test('variantIndex finds the released variant by name, else -1', () => {
+  const data = { stat_block: { variants: [{ name: 'Striking' }, { name: 'Striking (Greater)' }] } }
+  assert.equal(variantIndex(data, 'Striking (Greater)'), 1)
+  assert.equal(variantIndex(data, 'Striking (Major)'), -1)
+  assert.equal(variantIndex(data, ''), -1)
+  assert.equal(variantIndex(data, undefined), -1)
+  assert.equal(variantIndex({ stat_block: {} }, 'Striking'), -1)
+  assert.equal(variantIndex(null, 'Striking'), -1)
 })
