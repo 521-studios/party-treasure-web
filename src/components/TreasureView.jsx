@@ -180,7 +180,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
             </div>
             {open ? (
               <div className="item-detail">
-                <ItemDetail item={it} isGM={isGM} gameID={gameID} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
+                <ItemDetail item={it} isGM={isGM} gameID={gameID} chars={chars} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
               </div>
             ) : null}
           </li>

@@ -49,6 +49,14 @@ export function ownerName(owner, chars) {
   return chars.find((c) => c.owner === owner)?.name || owner
 }
 
+// Who a GM can hand an item to: the pool, then every character. An owner the
+// roster doesn't list (e.g. the roster failed to load) stays selectable as-is.
+export function ownerOptions(chars, current) {
+  const opts = [{ owner: POOL, name: 'Party pool' }, ...(chars || []).map((c) => ({ owner: c.owner, name: c.name }))]
+  if (current && !opts.some((o) => o.owner === current)) opts.push({ owner: current, name: current })
+  return opts
+}
+
 // Split held items into the viewer's, the pool's, and other characters'. `sub` is
 // the OIDC subject (the lets-roll user id). Sold items are gone; they're dropped.
 export function groupItems(items, chars, sub) {
