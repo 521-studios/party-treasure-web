@@ -420,6 +420,15 @@ test('withNames fills only empty names, from the item own game_id', () => {
   assert.equal(out[3], unknown) // looked up, no name came back
 })
 
+test('a released variant names the row and needs no catalog lookup', () => {
+  const v = { id: 'v', name: '', variant: 'Striking (Greater)', ref: { game_id: 'Equipment:1' } }
+  const named = { id: 'n', name: 'Rope', variant: 'Rope (Long)', ref: { game_id: 'Equipment:2' } }
+  assert.deepEqual(nameLookups([v], true), [])
+  const out = withNames([v, named], { 'Equipment:1': 'Striking' })
+  assert.equal(out[0].name, 'Striking (Greater)')
+  assert.equal(out[1], named) // an existing name still wins
+})
+
 test('resolveNames keeps found names and counts throws and nameless answers as failed', async () => {
   const answers = {
     a: { entry: { name: 'Rope' } },
