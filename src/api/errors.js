@@ -21,3 +21,12 @@ export function expectItem(value, id, what) {
   if (item.id !== id) throw new Error(`${what} returned a different item`)
   return item
 }
+
+// A release's 2xx must be { items: [], ledger: {} }, or it can't be compared or shown.
+export function expectRelease(value) {
+  const out = expectShape(value, 'object', 'the release')
+  if (!Array.isArray(out.items) || !out.ledger || typeof out.ledger !== 'object') {
+    throw new Error('empty or malformed response from the release')
+  }
+  return out
+}

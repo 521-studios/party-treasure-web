@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ItemSearch } from '@521studios/pfsrd2-display'
-import { errorMessage, expectShape } from '../api/errors.js'
+import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency } from '../treasure.js'
@@ -37,8 +37,7 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
     party
       .createRelease(gameID, body)
       .then((res) => {
-        const out = expectShape(res, 'object', 'the release')
-        if (!out.ledger || !Array.isArray(out.items)) throw new Error('malformed response from the release')
+        const out = expectRelease(res)
         const stale = isStaleRelease(body, out)
         setResult({ out, stale })
         if (!stale) {
