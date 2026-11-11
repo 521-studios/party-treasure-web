@@ -340,17 +340,18 @@ export function salePercentBody(text, current) {
 export function nameLookups(items, isGM) {
   const ids = new Set()
   for (const it of items || []) {
-    if ((it.name || '').trim()) continue
+    if ((it.name || '').trim() || (it.variant || '').trim()) continue
     const src = refSource(it, isGM)
     if (src.kind === 'fetch') ids.add(src.gameId)
   }
   return [...ids]
 }
 
-// Items with each empty name filled from names ({ game_id: name }); others as-is.
+// Items with each empty name filled from the released variant (its name is the
+// full version, e.g. "Striking (Greater)") or else names ({ game_id: name }).
 export function withNames(items, names) {
   return (items || []).map((it) => {
-    const name = !(it.name || '').trim() && it.ref?.game_id ? names[it.ref.game_id] : null
+    const name = (it.name || '').trim() ? null : (it.variant || '').trim() || (it.ref?.game_id ? names[it.ref.game_id] : null)
     return name ? { ...it, name } : it
   })
 }
