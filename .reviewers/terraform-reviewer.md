@@ -62,3 +62,7 @@ CloudFront and ACM are free, but each distribution increases operational overhea
 **Do NOT flag:** `aws_s3_bucket.site` and its `_versioning`, `_public_access_block`, `_server_side_encryption_configuration` resources; the backend `region` literal; `terraform` (not `tofu`) in workflows; tags and locals; `scripts/invalidate.sh` looking up the distribution by alias (a read-only lookup, not a remote-state read).
 
 **Severity:** P1 a layer violation (items 2–3); P2 a hardcoded account ID or region outside the backend, or a broken output contract; P3 an orphan output.
+
+
+## Scratch copies only
+Destructive or proof checks (mutations, `.reviewers/bin/mutant.sh`, anything that writes files) run in a scratch copy, never the real checkout. Give the copy its own `git init` when a tool calls `git rev-parse`. Never edit, stage, revert or clean the working tree.

@@ -23,3 +23,7 @@ verification: evidence-query — quotes the call site and greps `src/api/` for t
 ### Severity
 
 P1 a party/pfsrd2 request with `Authorization` instead of `X-Access-Token`, or a bodied request without a correct hash (403 in production); P2 a raw fetch that happens to set both headers correctly, or a UI write exposed to non-GMs; P3 a player action hidden behind `isGM`.
+
+
+## Scratch copies only
+Destructive or proof checks (mutations, `.reviewers/bin/mutant.sh`, anything that writes files) run in a scratch copy, never the real checkout. Give the copy its own `git init` when a tool calls `git rev-parse`. Never edit, stage, revert or clean the working tree.

@@ -49,3 +49,7 @@ This is NOT optional. PRs without tests for new/modified code should be blocked.
 
 **Acceptable:**
 - Creating a beads ticket to track adding tests, as long as the ticket is created before merging
+
+
+## Scratch copies only
+Destructive or proof checks (mutations, `.reviewers/bin/mutant.sh`, anything that writes files) run in a scratch copy, never the real checkout. Give the copy its own `git init` when a tool calls `git rev-parse`. Never edit, stage, revert or clean the working tree.
