@@ -12,7 +12,8 @@ party-treasure-web/
 │   │                   #   (/api/pfsrd2 item lookups), party.js (treasure endpoints),
 │   │                   #   token.js, errors.js
 │   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
-│   ├── components/     # CampaignList, TreasureView, ItemDetail
+│   ├── components/     # CampaignList, TreasureView, ItemDetail, MoveCoins, Trades,
+│   │                   #   AddTreasure (GM intake, POST /releases), PartyRules (inline settings)
 │   ├── treasure.js     # pure helpers (labels, owners/grouping, balances, refSource) — tested
 │   └── App.jsx         # loading → signin → campaign select → TreasureView
 ├── terraform/          # SPA S3 bucket (app layer; infra-frontend owns the edge)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { expectShape, expectItem, errorMessage } from './errors.js'
+import { expectShape, expectItem, expectRelease, errorMessage } from './errors.js'
 
 test('expectShape passes through the expected shape', () => {
   const o = { items: [] }
@@ -26,4 +26,12 @@ test('expectItem passes the written item and rejects a different or empty one', 
   assert.deepEqual(expectItem({ id: 'i1', identified: true }, 'i1', 'the item update'), { id: 'i1', identified: true })
   assert.throws(() => expectItem({ id: 'i2' }, 'i1', 'the item update'), /the item update returned a different item/)
   assert.throws(() => expectItem(null, 'i1', 'the item update'), /empty or malformed/)
+})
+
+test('expectRelease passes { items, ledger } and rejects anything else', () => {
+  const ok = { items: [], ledger: { id: 'U' } }
+  assert.equal(expectRelease(ok), ok)
+  for (const bad of [null, [], {}, { items: [] }, { ledger: {} }, { items: {}, ledger: {} }, { items: [], ledger: 'x' }]) {
+    assert.throws(() => expectRelease(bad), /empty or malformed response from the release/, JSON.stringify(bad))
+  }
 })

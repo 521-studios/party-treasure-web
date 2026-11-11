@@ -21,6 +21,11 @@ import {
   tradeBody,
   isStaleTrade,
   tradeItemNames,
+  blankLine,
+  releaseBody,
+  isStaleRelease,
+  salePercentBody,
+  MAX_RELEASE_ITEMS,
   POOL,
 } from './treasure.js'
 
@@ -293,4 +298,91 @@ test('tradeItemNames uses the viewer\'s own (already masked) items', () => {
   ]
   assert.deepEqual(tradeItemNames({ item_ids: ['I1', 'I2', 'GONE'] }, items), ['Longsword', 'a glowing rod', 'an item'])
   assert.deepEqual(tradeItemNames({}, items), [])
+})
+
+const cat = (fields = {}) => ({ ...blankLine(), ref: { game_id: 'Equipment:1' }, name: 'Rope', ...fields })
+const custom = (fields = {}) => ({ ...blankLine(), ref: { json: {} }, name: 'Peridot', ...fields })
+const noCoins = { pp: '', gp: '', sp: '', cp: '' }
+
+test('releaseBody shapes catalog, custom and masked items plus coins', () => {
+  const lines = [
+    cat({ qty: '2' }),
+    custom({ value_gp: '12.5', sale_class: 'pure_treasure' }),
+    cat({ masked: true, mask_label: ' a glowing rod ', identify_dc: '18' }),
+    custom({ name: ' Trophy ' }),
+  ]
+  const { body, error } = releaseBody({ lines, coins: { ...noCoins, gp: '30', cp: '0' } }, 'U1')
+  assert.equal(error, undefined)
+  assert.deepEqual(body, {
+    client_ulid: 'U1',
+    coins: { gp: 30 },
+    items: [
+      { ref: { game_id: 'Equipment:1' }, name: 'Rope', qty: 2, masked: false, sale_class: 'normal' },
+      { ref: { json: { name: 'Peridot', value_cp: 1250 } }, name: 'Peridot', qty: 1, masked: false, sale_class: 'pure_treasure' },
+      { ref: { game_id: 'Equipment:1' }, name: 'Rope', qty: 1, masked: true, sale_class: 'normal', identify_dc: 18, mask_label: 'a glowing rod' },
+      { ref: { json: { name: 'Trophy', value_cp: null } }, name: 'Trophy', qty: 1, masked: false, sale_class: 'normal' },
+    ],
+  })
+})
+
+test('releaseBody allows coins alone and drops mask fields on unmasked items', () => {
+  assert.deepEqual(releaseBody({ lines: [], coins: { ...noCoins, sp: '4' } }, 'U').body, { client_ulid: 'U', items: [], coins: { sp: 4 } })
+  const { body } = releaseBody({ lines: [cat({ mask_label: 'x', identify_dc: '9' })], coins: noCoins }, 'U')
+  assert.equal(body.items[0].mask_label, undefined)
+  assert.equal(body.items[0].identify_dc, undefined)
+})
+
+test('releaseBody refuses what the API would 400', () => {
+  const err = (lines, coins = noCoins) => releaseBody({ lines, coins }, 'U').error
+  assert.match(err([]), /item or some coins/)
+  assert.match(err([{ ...blankLine() }]), /Item 1: pick an item/)
+  assert.match(err([cat(), custom({ name: '  ' })]), /Item 2: .*name/)
+  assert.match(err([cat({ qty: '0' })]), /quantity/)
+  assert.match(err([cat({ qty: '' })]), /quantity/)
+  assert.match(err([cat({ qty: '1.5' })]), /quantity/)
+  assert.match(err([custom({ value_gp: 'ten' })]), /value/)
+  assert.match(err([custom({ value_gp: '1.234' })]), /value/)
+  assert.match(err([cat({ masked: true, identify_dc: '-1' })]), /identify DC/)
+  assert.match(err([], { ...noCoins, gp: '-3' }), /whole numbers/)
+  assert.match(err(Array.from({ length: MAX_RELEASE_ITEMS + 1 }, () => cat())), /At most 99/)
+  assert.equal(err(Array.from({ length: MAX_RELEASE_ITEMS }, () => cat())), undefined)
+})
+
+test('isStaleRelease spots a replay of a different release', () => {
+  const { body } = releaseBody(
+    { lines: [cat({ qty: '2' }), custom({ value_gp: '3', masked: true, mask_label: 'gem', identify_dc: '15' })], coins: { ...noCoins, gp: '3' } },
+    'U',
+  )
+  // What the API stores and echoes: the sent fields, plus server-owned ones.
+  const echo = (it, extra = {}) => ({ id: 'I', owner: 'POOL', status: 'held', identified: false, sale_percent: 50, ...it, ...extra })
+  const res = { ledger: { coins: { gp: 3 } }, items: [echo(body.items[1]), echo(body.items[0])] }
+  assert.equal(isStaleRelease(body, res), false)
+  assert.equal(isStaleRelease(body, { ...res, ledger: { coins: { gp: 4 } } }), true)
+  assert.equal(isStaleRelease(body, { ...res, items: [res.items[0]] }), true)
+  for (const changed of [
+    { qty: 1 },
+    { masked: true },
+    { sale_class: 'pure_treasure' },
+    { name: 'Other' },
+    { ref: { game_id: 'Equipment:2' } },
+  ]) {
+    assert.equal(isStaleRelease(body, { ...res, items: [res.items[0], echo(body.items[0], changed)] }), true, JSON.stringify(changed))
+  }
+  for (const changed of [{ identify_dc: 16 }, { mask_label: 'rock' }, { ref: { json: { name: 'Peridot', value_cp: 301 } } }]) {
+    assert.equal(isStaleRelease(body, { ...res, items: [echo(body.items[1], changed), res.items[1]] }), true, JSON.stringify(changed))
+  }
+})
+
+test('releaseBody rounds gp to the nearest copper and drops a blank identify DC', () => {
+  const { body } = releaseBody({ lines: [custom({ value_gp: '0.29' }), cat({ masked: true, identify_dc: '' })], coins: noCoins }, 'U')
+  assert.equal(body.items[0].ref.json.value_cp, 29) // 0.29 * 100 is 28.999…
+  assert.equal('identify_dc' in body.items[1], false)
+})
+
+test('salePercentBody accepts 0..100 whole numbers only', () => {
+  assert.deepEqual(salePercentBody('0').body, { default_sale_percent: 0 })
+  assert.deepEqual(salePercentBody(' 100 ').body, { default_sale_percent: 100 })
+  for (const bad of ['', '101', '-1', '50.5', 'half']) assert.ok(salePercentBody(bad).error, bad)
+  assert.deepEqual(salePercentBody(' 50', 50), {}) // unchanged: nothing to save
+  assert.deepEqual(salePercentBody('0', 50).body, { default_sale_percent: 0 })
 })
