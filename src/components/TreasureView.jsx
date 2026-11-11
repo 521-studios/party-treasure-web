@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
-import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
+import { pfsrd2 } from '../api/pfsrd2.js'
+import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -20,6 +21,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
   const [openID, setOpenID] = useState(null)
   const [refreshError, setRefreshError] = useState(null)
+  const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
 
@@ -31,6 +33,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setOpenID(null)
     setRefreshError(null)
     setChars([])
+    setNames({})
     party
       .getTreasure(gameID)
       .then((d) => alive && setData(expectShape(d, 'object', 'the treasure API')))
@@ -43,10 +46,29 @@ export default function TreasureView({ gameID, isGM, sub }) {
     }
   }, [gameID])
 
+  // Look up each unnamed catalog item once. A failed lookup leaves the row as
+  // "Unknown item"; opening it shows the lookup's own error.
+  useEffect(() => {
+    const ids = nameLookups(data?.items, isGM).filter((id) => !(id in names))
+    if (!ids.length) return
+    const g = gameID
+    setNames((n) => ({ ...n, ...Object.fromEntries(ids.map((id) => [id, null])) }))
+    for (const id of ids) {
+      pfsrd2
+        .entry(id)
+        .then((r) => {
+          const name = r?.entry?.name
+          if (name && current.current === g) setNames((n) => ({ ...n, [id]: name }))
+        })
+        .catch((e) => console.warn(`item name lookup failed for ${id}: ${errorMessage(e)}`))
+    }
+  }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (error) return <p className="error" role="alert">Could not load treasure: {error}</p>
   if (data === null) return <p className="muted">Loading treasure…</p>
 
-  const groups = groupItems(data.items, chars, sub)
+  const items = withNames(data.items, names)
+  const groups = groupItems(items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
   const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
   // Refetch in place (no loading flash) so balances come from the server's ledger;
@@ -126,7 +148,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
         </>
       ) : null}
 
-      <Trades key={gameID} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={data.items} onRefresh={onRefresh} />
+      <Trades key={gameID} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} />
     </section>
   )
 }

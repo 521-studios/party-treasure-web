@@ -26,6 +26,8 @@ import {
   isStaleRelease,
   salePercentBody,
   MAX_RELEASE_ITEMS,
+  nameLookups,
+  withNames,
   POOL,
 } from './treasure.js'
 
@@ -385,4 +387,30 @@ test('salePercentBody accepts 0..100 whole numbers only', () => {
   for (const bad of ['', '101', '-1', '50.5', 'half']) assert.ok(salePercentBody(bad).error, bad)
   assert.deepEqual(salePercentBody(' 50', 50), {}) // unchanged: nothing to save
   assert.deepEqual(salePercentBody('0', 50).body, { default_sale_percent: 0 })
+})
+
+test('nameLookups asks only for unnamed catalog items this viewer may fetch, once each', () => {
+  const items = [
+    { name: '', ref: { game_id: 'Equipment:1' } },
+    { name: '  ', ref: { game_id: 'Equipment:1' } }, // same id: one lookup
+    { name: '', ref: { game_id: 'Equipment:2' }, masked: true }, // hidden from players
+    { name: 'Rope', ref: { game_id: 'Equipment:3' } }, // already named
+    { name: '', ref: { json: { name: 'Peridot' } } }, // custom: nothing to fetch
+    { name: '', ref: {} },
+  ]
+  assert.deepEqual(nameLookups(items, false), ['Equipment:1'])
+  assert.deepEqual(nameLookups(items, true), ['Equipment:1', 'Equipment:2'])
+  assert.deepEqual(nameLookups(undefined, true), [])
+})
+
+test('withNames fills only empty names, from the item own game_id', () => {
+  const named = { id: 'a', name: 'Rope', ref: { game_id: 'Equipment:1' } }
+  const blank = { id: 'b', name: '', ref: { game_id: 'Equipment:1' } }
+  const noRef = { id: 'c', name: '', ref: {} }
+  const unknown = { id: 'd', name: '', ref: { game_id: 'Equipment:9' } }
+  const out = withNames([named, blank, noRef, unknown], { 'Equipment:1': 'Longsword', 'Equipment:9': null })
+  assert.equal(out[0], named)
+  assert.deepEqual(out[1], { ...blank, name: 'Longsword' })
+  assert.equal(out[2], noRef)
+  assert.equal(out[3], unknown) // looked up, no name came back
 })
