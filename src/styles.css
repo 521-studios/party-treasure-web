@@ -223,3 +223,25 @@ input.coin {
   flex-basis: 100%;
   margin: 0;
 }
+
+.add-treasure,
+.party-rules {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.add-treasure h2,
+.add-treasure p,
+.party-rules p {
+  margin: 0;
+}
+.add-treasure .coins,
+.intake-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.intake-line .item-search {
+  flex: 1 1 16rem;
+}

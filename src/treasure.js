@@ -240,3 +240,75 @@ export function tradeItemNames(trade, items) {
     return it ? itemLabel(it).text : 'an item'
   })
 }
+
+export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
+
+// One empty intake line. ref stays null until the GM picks a catalog item or makes
+// it custom ({ json: { name, value_cp } }, encounter-builder's freeform shape).
+export function blankLine() {
+  return { ref: null, name: '', qty: '1', masked: false, mask_label: '', identify_dc: '', sale_class: 'normal', value_gp: '' }
+}
+
+// gp text → whole copper, or null when blank (an unvalued custom item) or invalid.
+// undefined means invalid, so the caller can tell the two apart.
+function gpToCp(text) {
+  const s = String(text ?? '').trim()
+  if (s === '') return null
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined
+  return Math.round(Number(s) * 100)
+}
+
+// The POST /releases body for the GM's intake form, or { error }. Shapes and checks
+// only what the API would 400 on; the server makes the items (pool-owned, held, at
+// the party's sale percent).
+export function releaseBody({ lines, coins }, clientUlid) {
+  if (lines.length > MAX_RELEASE_ITEMS) return { error: `At most ${MAX_RELEASE_ITEMS} items at a time.` }
+  const items = []
+  for (const [i, l] of lines.entries()) {
+    const n = i + 1
+    if (!l.ref) return { error: `Item ${n}: pick an item, or remove the line.` }
+    const custom = !l.ref.game_id
+    const name = (l.name || '').trim()
+    if (custom && !name) return { error: `Item ${n}: give the custom item a name.` }
+    const qty = coinField(l.qty)
+    if (!qty) return { error: `Item ${n}: quantity must be a whole number, 1 or more.` }
+    const it = { ref: l.ref, name, qty, masked: !!l.masked, sale_class: l.sale_class || 'normal' }
+    if (custom) {
+      const cp = gpToCp(l.value_gp)
+      if (cp === undefined) return { error: `Item ${n}: value must be a number of gp.` }
+      it.ref = { json: { name, value_cp: cp } }
+    }
+    if (it.masked) {
+      const dc = coinField(l.identify_dc)
+      if (dc === null) return { error: `Item ${n}: identify DC must be a whole number.` }
+      if (dc) it.identify_dc = dc
+      if (l.mask_label?.trim()) it.mask_label = l.mask_label.trim()
+    }
+    items.push(it)
+  }
+  const c = {}
+  for (const d of MOVE_DENOMS) {
+    const v = coinField(coins[d])
+    if (v === null) return { error: 'Coin amounts must be whole numbers, 0 or more.' }
+    if (v) c[d] = v
+  }
+  if (!items.length && !Object.keys(c).length) return { error: 'Add an item or some coins.' }
+  return { body: { client_ulid: clientUlid, items, coins: c } }
+}
+
+// A release answered with a different one than just sent: the client_ulid replayed
+// an earlier attempt that had landed, so the GM's edits since weren't applied.
+// Compares coins and the item names (the server keeps names as sent).
+export function isStaleRelease(body, res) {
+  if (!res?.ledger || !Array.isArray(res.items)) return true
+  if (MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (res.ledger.coins?.[d] || 0))) return true
+  const names = (list) => list.map((it) => it.name).sort().join('|')
+  return names(body.items) !== names(res.items)
+}
+
+// The settings PATCH for a typed sale percent, or { error }.
+export function salePercentBody(text) {
+  const v = coinField(text)
+  if (v === null || String(text ?? '').trim() === '' || v > 100) return { error: 'Sale percent must be a whole number from 0 to 100.' }
+  return { body: { default_sale_percent: v } }
+}

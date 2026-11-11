@@ -64,3 +64,25 @@ test('trade calls hit the trade paths with the right methods', async () => {
   )
   assert.ok(calls[1].opts.headers['x-amz-content-sha256'])
 })
+
+test('release and settings calls hit their paths with the right methods', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 200, text: async () => '{}' }
+  }
+  const opts = { tokenProvider: async () => 't', fetchImpl }
+  const release = { client_ulid: 'U', items: [], coins: { gp: 1 } }
+  await party.createRelease('g1', release, opts)
+  await party.getSettings('g1', opts)
+  await party.updateSettings('g1', { sale_proceeds: 'pool' }, opts)
+  assert.deepEqual(
+    calls.map((c) => [c.opts.method, c.url.replace(/^.*\/api\/party/, ''), c.opts.body]),
+    [
+      ['POST', '/parties/g1/releases', JSON.stringify(release)],
+      ['GET', '/parties/g1/settings', undefined],
+      ['PATCH', '/parties/g1/settings', '{"sale_proceeds":"pool"}'],
+    ],
+  )
+  assert.ok(calls[2].opts.headers['x-amz-content-sha256'])
+})

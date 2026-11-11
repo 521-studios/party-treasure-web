@@ -5,6 +5,8 @@ import { party } from '../api/party.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
+import AddTreasure from './AddTreasure.jsx'
+import PartyRules from './PartyRules.jsx'
 import Trades from './Trades.jsx'
 
 // The party's treasure: balances for the pool and every character
@@ -57,6 +59,11 @@ export default function TreasureView({ gameID, isGM, sub }) {
       .then((d) => current.current === g && setData(expectShape(d, 'object', 'the treasure API')))
       .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
   }
+  // Create then open: the first released item opens, on the refreshed list.
+  const onReleased = (items) => {
+    if (items[0]) setOpenID(items[0].id)
+    onRefresh()
+  }
   const onSold = (sold) => {
     onItemChange(sold)
     onRefresh()
@@ -98,6 +105,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
           ))}
         </tbody>
       </table>
+      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} />
+      {isGM ? <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} /> : null}
       {isGM ? <MoveCoins key={gameID} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
 
       {groups.mine.length ? (

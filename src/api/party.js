@@ -35,6 +35,19 @@ export const party = {
   resolveTrade: (gameID, tradeID, action, opts) =>
     request('POST', `/api/party/parties/${gameID}/trades/${tradeID}/${action}`, opts),
 
-  // --- later slices (do not call yet) ---
-  // createRelease: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/releases`, { body, ...opts }),
+  // GM only. Loot handed to the party: body = { client_ulid, items[], coins }, at
+  // most 99 items, each { ref, name, qty, masked, mask_label?, identify_dc?,
+  // sale_class? }. Every item lands in the pool, held. A reused client_ulid replays
+  // the first release (200) instead of adding the loot twice. Returns { items, ledger }.
+  createRelease: (gameID, body, opts) =>
+    request('POST', `/api/party/parties/${gameID}/releases`, { body, ...opts }),
+
+  // Any member. Returns { game_id, default_sale_percent, sale_proceeds: 'owner'|'pool' }
+  // (50 and owner until the GM saves anything).
+  getSettings: (gameID, opts) => request('GET', `/api/party/parties/${gameID}/settings`, opts),
+
+  // GM only. Sends just the fields to change; returns the full settings. 409 when
+  // another edit landed first (reload and retry).
+  updateSettings: (gameID, body, opts) =>
+    request('PATCH', `/api/party/parties/${gameID}/settings`, { body, ...opts }),
 }
