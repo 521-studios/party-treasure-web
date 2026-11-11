@@ -325,3 +325,39 @@ export function salePercentBody(text, current) {
   if (v === current) return {}
   return { body: { default_sale_percent: v } }
 }
+
+// Catalog ids whose items have no name to show: encounter-builder releases pristine
+// catalog items with an empty name. Only refs this viewer may fetch (refSource), so
+// a player's hidden item is never looked up.
+export function nameLookups(items, isGM) {
+  const ids = new Set()
+  for (const it of items || []) {
+    if ((it.name || '').trim()) continue
+    const src = refSource(it, isGM)
+    if (src.kind === 'fetch') ids.add(src.gameId)
+  }
+  return [...ids]
+}
+
+// Items with each empty name filled from names ({ game_id: name }); others as-is.
+export function withNames(items, names) {
+  return (items || []).map((it) => {
+    const name = !(it.name || '').trim() && it.ref?.game_id ? names[it.ref.game_id] : null
+    return name ? { ...it, name } : it
+  })
+}
+
+// Looks up each id's catalog name with lookup(id) → { entry: { name } } and
+// resolves to { names: { id: name }, failed: [id] }. A lookup that throws or
+// answers without a name counts as failed; it never rejects.
+export async function resolveNames(ids, lookup) {
+  const results = await Promise.allSettled(ids.map((id) => lookup(id)))
+  const names = {}
+  const failed = []
+  results.forEach((r, i) => {
+    const name = r.status === 'fulfilled' ? r.value?.entry?.name : null
+    if (typeof name === 'string' && name.trim()) names[ids[i]] = name
+    else failed.push(ids[i])
+  })
+  return { names, failed }
+}

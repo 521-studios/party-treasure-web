@@ -50,6 +50,10 @@ export const pfsrd2 = {
     const data = await request('GET', `/api/pfsrd2/search/facets?${params.toString()}`, opts)
     return data.categories
   },
+  // The index row only ({ entry: { name, type, level, ... }, versions }): a cheap
+  // lookup for an item's display name, no stat block.
+  entry: (gameId, opts = {}) => request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}`, opts),
+
   // Full item/creature entry (with schema_version) for the display library's cards.
   entryFull: (gameId, opts = {}) =>
     request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full`, opts),
