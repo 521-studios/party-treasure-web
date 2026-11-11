@@ -370,8 +370,13 @@ export async function resolveNames(ids, lookup) {
   return { names, failed }
 }
 
-// errors (keyed by id) with id's message set, or removed when msg is null.
 export function withError(errors, id, msg) {
   const { [id]: _, ...rest } = errors
   return msg ? { ...rest, [id]: msg } : rest
+}
+
+// Only the errors whose trade is still open: a resolved trade's failure is
+// stale once the user moves on, but an open row's (e.g. a 500) still matters.
+export function onlyOpen(errors, openIds) {
+  return Object.fromEntries(Object.entries(errors).filter(([id]) => openIds.includes(id)))
 }

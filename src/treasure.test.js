@@ -11,6 +11,7 @@ import {
   refSource,
   variantIndex,
   withError,
+  onlyOpen,
   cpToCoins,
   saleOfferCp,
   coinField,
@@ -454,4 +455,10 @@ test('withError keeps one message per id and removes on null', () => {
   assert.deepEqual(withError(b, 't1', null), { t2: 'decline failed' })
   assert.deepEqual(withError(b, 't1', 'again'), { t1: 'again', t2: 'decline failed' })
   assert.deepEqual(a, { t1: 'accept failed' }) // never mutates
+})
+
+test('onlyOpen drops errors for trades no longer open', () => {
+  const errs = { t1: 'accept: 409', t2: 'decline: 500' }
+  assert.deepEqual(onlyOpen(errs, ['t2', 't3']), { t2: 'decline: 500' })
+  assert.deepEqual(onlyOpen(errs, []), {})
 })

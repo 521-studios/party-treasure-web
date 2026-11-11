@@ -13,6 +13,7 @@ import {
   formatCurrency,
   itemLabel,
   withError,
+  onlyOpen,
 } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
@@ -86,7 +87,7 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
           items={items}
           mine={mine}
           onChanged={changed}
-          onOffered={() => setActionErrors({})} // a new offer supersedes old row failures
+          onOffered={() => setActionErrors((e) => onlyOpen(e, open.map((t) => t.id)))}
         />
       ) : null}
       {recent.length ? (
