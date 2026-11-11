@@ -369,3 +369,9 @@ export async function resolveNames(ids, lookup) {
   })
   return { names, failed }
 }
+
+// errors (keyed by id) with id's message set, or removed when msg is null.
+export function withError(errors, id, msg) {
+  const { [id]: _, ...rest } = errors
+  return msg ? { ...rest, [id]: msg } : rest
+}

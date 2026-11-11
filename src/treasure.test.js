@@ -10,6 +10,7 @@ import {
   balanceRows,
   refSource,
   variantIndex,
+  withError,
   cpToCoins,
   saleOfferCp,
   coinField,
@@ -444,4 +445,13 @@ test('variantIndex finds the released variant by name, else -1', () => {
   assert.equal(variantIndex(null, 'Striking'), -1)
   assert.equal(variantIndex({ stat_block: { variants: [{}] } }, undefined), -1)
   assert.equal(variantIndex({ stat_block: { variants: [null, { name: 'X' }] } }, 'X'), 1)
+})
+
+test('withError keeps one message per id and removes on null', () => {
+  const a = withError({}, 't1', 'accept failed')
+  const b = withError(a, 't2', 'decline failed')
+  assert.deepEqual(b, { t1: 'accept failed', t2: 'decline failed' })
+  assert.deepEqual(withError(b, 't1', null), { t2: 'decline failed' })
+  assert.deepEqual(withError(b, 't1', 'again'), { t1: 'again', t2: 'decline failed' })
+  assert.deepEqual(a, { t1: 'accept failed' }) // never mutates
 })
