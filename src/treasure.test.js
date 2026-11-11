@@ -28,6 +28,7 @@ import {
   MAX_RELEASE_ITEMS,
   nameLookups,
   withNames,
+  resolveNames,
   POOL,
 } from './treasure.js'
 
@@ -397,9 +398,10 @@ test('nameLookups asks only for unnamed catalog items this viewer may fetch, onc
     { name: 'Rope', ref: { game_id: 'Equipment:3' } }, // already named
     { name: '', ref: { json: { name: 'Peridot' } } }, // custom: nothing to fetch
     { name: '', ref: {} },
+    { name: ' \t', ref: { game_id: 'Equipment:4' } }, // whitespace only counts as unnamed
   ]
-  assert.deepEqual(nameLookups(items, false), ['Equipment:1'])
-  assert.deepEqual(nameLookups(items, true), ['Equipment:1', 'Equipment:2'])
+  assert.deepEqual(nameLookups(items, false), ['Equipment:1', 'Equipment:4'])
+  assert.deepEqual(nameLookups(items, true), ['Equipment:1', 'Equipment:2', 'Equipment:4'])
   assert.deepEqual(nameLookups(undefined, true), [])
 })
 
@@ -413,4 +415,20 @@ test('withNames fills only empty names, from the item own game_id', () => {
   assert.deepEqual(out[1], { ...blank, name: 'Longsword' })
   assert.equal(out[2], noRef)
   assert.equal(out[3], unknown) // looked up, no name came back
+})
+
+test('resolveNames keeps found names and counts throws and nameless answers as failed', async () => {
+  const answers = {
+    a: { entry: { name: 'Rope' } },
+    b: { entry: { name: '  ' } },
+    c: { entry: {} },
+    d: null,
+  }
+  const lookup = async (id) => {
+    if (id === 'e') throw new Error('404')
+    return answers[id]
+  }
+  const out = await resolveNames(['a', 'b', 'c', 'd', 'e'], lookup)
+  assert.deepEqual(out, { names: { a: 'Rope' }, failed: ['b', 'c', 'd', 'e'] })
+  assert.deepEqual(await resolveNames([], lookup), { names: {}, failed: [] })
 })
