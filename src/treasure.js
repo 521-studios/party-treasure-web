@@ -111,6 +111,14 @@ export function saleOfferCp(item, entryCp) {
   return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100)
 }
 
+// The ItemCard index of an item's chosen variant (the API stores it by name, as
+// EB sends it), or -1 for the base item or a name the entry no longer has.
+export function variantIndex(data, name) {
+  if (!name) return -1
+  const variants = data?.stat_block?.variants
+  return Array.isArray(variants) ? variants.findIndex((v) => v?.name === name) : -1
+}
+
 // A sell-form coin field → a non-negative whole number, or null if it isn't one.
 // Blank counts as 0.
 export function coinField(text) {

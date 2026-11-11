@@ -3,7 +3,7 @@ import { ItemCard, itemPriceCp } from '@521studios/pfsrd2-display'
 import { errorMessage, expectItem, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { isHidden, refSource, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
+import { isHidden, refSource, variantIndex, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 // The opened item's detail: the library ItemCard for a catalog or derived item, the
@@ -34,7 +34,7 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
   }
 
   const data = src.kind === 'json' ? src.data : entry
-  const offerCp = saleOfferCp(item, data ? itemPriceCp(data) : null)
+  const offerCp = saleOfferCp(item, data ? itemPriceCp(data, item.variant || -1) : null)
   // Why there's no prefill: still loading, the lookup failed, or no fixed price.
   const priceStatus =
     offerCp != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
@@ -78,7 +78,22 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
       {sale}
       {error ? <p className="error" role="alert">Could not load item: {error}</p> : null}
       {!data && !error ? <p className="muted">Loading item…</p> : null}
-      {data ? <ItemCard data={data} /> : null}
+      {data ? <VariantCard data={data} name={item.variant} /> : null}
+    </>
+  )
+}
+
+// The released version of a variant item (e.g. "Striking (Greater)"), read-only.
+// A name the entry no longer has shows every version, with a note, rather than
+// silently passing the base item off as the one released.
+function VariantCard({ data, name }) {
+  const idx = variantIndex(data, name)
+  return (
+    <>
+      {name && idx < 0 ? (
+        <p className="muted">Released as “{name}”, which this entry no longer lists; showing every version.</p>
+      ) : null}
+      <ItemCard data={data} variant={idx} />
     </>
   )
 }
