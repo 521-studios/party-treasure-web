@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { expectShape, expectItem, expectRelease, errorMessage } from './errors.js'
+import { ApiError } from './client.js'
 
 test('expectShape passes through the expected shape', () => {
   const o = { items: [] }
@@ -20,6 +21,13 @@ test('expectShape rejects empty / non-JSON / wrong-shape bodies', () => {
 test('errorMessage prefers the API body error, then the message', () => {
   assert.equal(errorMessage({ body: { error: 'only the GM' }, message: 'x' }), 'only the GM')
   assert.equal(errorMessage(new Error('boom')), 'boom')
+})
+
+// fcu0.2: the API refuses a trade action for someone else's character with 403;
+// the trade row must show that reason, not "API request failed: 403".
+test('errorMessage shows the API 403 reason for a trade not yours', () => {
+  const e = new ApiError(403, { error: 'you can only act for your own characters' })
+  assert.equal(errorMessage(e), 'you can only act for your own characters')
 })
 
 test('expectItem passes the written item and rejects a different or empty one', () => {
