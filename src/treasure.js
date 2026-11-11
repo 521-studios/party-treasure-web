@@ -271,7 +271,7 @@ export const LEDGER_KINDS = {
 
 export function ledgerRows(ledger, items, chars) {
   return [...(ledger || [])]
-    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)) // ULID ids: the API's own order
     .map((e) => {
       let moves = allocationRows(e, chars)
       if (!moves.length && (e.kind === 'release' || e.kind === 'sale')) {
