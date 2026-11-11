@@ -12,6 +12,8 @@ import {
   ownerName,
   formatCurrency,
   itemLabel,
+  withError,
+  onlyOpen,
 } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
@@ -24,7 +26,8 @@ const RECENT = 5 // resolved trades shown under the open ones
 export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
-  const [actionError, setActionError] = useState(null) // outlives its row, which a reload may remove
+  const [actionErrors, setActionErrors] = useState({}) // by trade id; outlives its row, which a reload may remove
+  const setActionError = (id, msg) => setActionErrors((e) => withError(e, id, msg))
   const seq = useRef(0) // only the latest reload may land; an older one would resurrect a resolved trade
   const mine = myOwners(chars, sub, isGM)
 
@@ -57,11 +60,11 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
       <h2>Trades</h2>
       {error ? <p className="error" role="alert">Could not load trades: {error}</p> : null}
       {trades === null && !error ? <p className="muted">Loading trades…</p> : null}
-      {actionError ? (
-        <p className="error" role="alert">
-          {actionError}
+      {Object.entries(actionErrors).map(([id, msg]) => (
+        <p key={id} className="error" role="alert">
+          {msg}
         </p>
-      ) : null}
+      ))}
       {trades && !open.length ? <p className="empty">No open trades.</p> : null}
       <ul className="trade-list">
         {open.map((t) => (
@@ -77,7 +80,16 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
           />
         ))}
       </ul>
-      {mine.length ? <OfferForm gameID={gameID} chars={chars} items={items} mine={mine} onChanged={changed} /> : null}
+      {mine.length ? (
+        <OfferForm
+          gameID={gameID}
+          chars={chars}
+          items={items}
+          mine={mine}
+          onChanged={changed}
+          onOffered={() => setActionErrors((e) => onlyOpen(e, open.map((t) => t.id)))}
+        />
+      ) : null}
       {recent.length ? (
         <>
           <h3>Recent</h3>
@@ -110,12 +122,13 @@ function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) 
   const [busy, setBusy] = useState(false)
   const act = (action) => {
     setBusy(true)
-    onError(null)
+    onError(trade.id, null)
     party
       .resolveTrade(gameID, trade.id, action)
       .then(() => onChanged())
       .catch((e) => {
-        onError(`Could not ${LABELS[action].toLowerCase()} the trade: ${errorMessage(e)}`)
+        const which = `${ownerName(trade.from, chars)} → ${ownerName(trade.to, chars)}`
+        onError(trade.id, `Could not ${LABELS[action].toLowerCase()} the trade ${which}: ${errorMessage(e)}`)
         onChanged() // a 409 means it already moved on: show where it is now
       })
       .finally(() => setBusy(false))
@@ -135,7 +148,7 @@ function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) 
 // A new offer. One client_ulid per attempt, reused on retry (a lost response
 // replays instead of offering twice), fresh after a success; an answer that
 // isn't the offer just sent means an earlier attempt landed and edits weren't applied.
-function OfferForm({ gameID, chars, items, mine, onChanged }) {
+function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
   const [from, setFrom] = useState(mine[0])
   const [to, setTo] = useState('')
   const [itemIds, setItemIds] = useState([])
@@ -179,6 +192,7 @@ function OfferForm({ gameID, chars, items, mine, onChanged }) {
           setNote('')
         }
         setClientUlid(ulid())
+        onOffered()
       })
       .catch((err) => setError(errorMessage(err)))
       .finally(() => {
