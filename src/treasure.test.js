@@ -442,4 +442,6 @@ test('variantIndex finds the released variant by name, else -1', () => {
   assert.equal(variantIndex(data, undefined), -1)
   assert.equal(variantIndex({ stat_block: {} }, 'Striking'), -1)
   assert.equal(variantIndex(null, 'Striking'), -1)
+  assert.equal(variantIndex({ stat_block: { variants: [{}] } }, undefined), -1)
+  assert.equal(variantIndex({ stat_block: { variants: [null, { name: 'X' }] } }, 'X'), 1)
 })
