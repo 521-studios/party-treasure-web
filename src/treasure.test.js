@@ -4,6 +4,7 @@ import {
   replaceItem,
   itemLabel,
   ownerOptions,
+  ledgerRows,
   formatCurrency,
   characters,
   ownerName,
@@ -481,4 +482,27 @@ test('ownerOptions: pool first, then the roster; an unlisted current owner stays
   ])
   assert.deepEqual(ownerOptions(chars, 'CHARACTER#9').map((o) => o.owner), ['POOL', 'CHARACTER#2', 'CHARACTER#9'])
   assert.deepEqual(ownerOptions(undefined, 'POOL').map((o) => o.owner), ['POOL'])
+test('ledgerRows: newest first, named moves, pool credit for unallocated release/sale, item labels', () => {
+  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn' }]
+  const items = [
+    { id: 'i1', name: 'Dagger', status: 'sold' },
+    { id: 'i2', name: 'a red potion', masked: true, identified: false },
+  ]
+  const ledger = [
+    { id: 'L1', kind: 'release', coins: { gp: 3 }, at: '2026-11-11T10:00:00Z', item_ids: ['i2'] },
+    { id: 'L2', kind: 'sale', coins: { gp: 1 }, at: '2026-11-11T12:00:00Z', item_ids: ['i1'], allocations: [{ owner: 'CHARACTER#2', coins: { gp: 1 } }] },
+    { id: 'L3', kind: 'split', coins: { sp: 1 }, at: '2026-11-11T11:00:00Z', note: 'too small' },
+    { id: 'L4', kind: 'adjust', coins: { gp: -1 }, at: '2026-11-11T13:00:00Z', allocations: [{ owner: 'CHARACTER#9', coins: { gp: -1 } }, { owner: 'POOL', coins: {} }] },
+  ]
+  const rows = ledgerRows(ledger, items, chars)
+  assert.deepEqual(rows.map((r) => r.id), ['L4', 'L2', 'L3', 'L1'])
+  assert.deepEqual(rows[0].moves.map((m) => [m.name, m.coins]), [['CHARACTER#9', { gp: -1 }]]) // zero row dropped, unknown owner kept raw
+  assert.equal(rows[1].label, 'Sold')
+  assert.deepEqual(rows[1].items, ['Dagger']) // sold items still resolve
+  assert.deepEqual(rows[1].moves.map((m) => m.name), ['Aragorn'])
+  assert.deepEqual(rows[2].moves, []) // a split that moved nothing
+  assert.equal(rows[2].note, 'too small')
+  assert.deepEqual(rows[3].moves.map((m) => [m.name, m.coins]), [['Party pool', { gp: 3 }]])
+  assert.deepEqual(rows[3].items, ['a red potion']) // the masked label, never the identity
+  assert.deepEqual(ledgerRows(undefined, [], []), [])
 })
