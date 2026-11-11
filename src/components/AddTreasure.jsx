@@ -38,6 +38,7 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
       .createRelease(gameID, body)
       .then((res) => {
         const out = expectShape(res, 'object', 'the release')
+        if (!out.ledger || !Array.isArray(out.items)) throw new Error('malformed response from the release')
         const stale = isStaleRelease(body, out)
         setResult({ out, stale })
         if (!stale) {

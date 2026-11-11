@@ -298,17 +298,30 @@ export function releaseBody({ lines, coins }, clientUlid) {
 
 // A release answered with a different one than just sent: the client_ulid replayed
 // an earlier attempt that had landed, so the GM's edits since weren't applied.
-// Compares coins and the item names (the server keeps names as sent).
+// Compares coins and every field the GM sets on each item (the server stores them
+// as sent; omitted identify_dc/mask_label come back absent).
 export function isStaleRelease(body, res) {
-  if (!res?.ledger || !Array.isArray(res.items)) return true
   if (MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (res.ledger.coins?.[d] || 0))) return true
-  const names = (list) => list.map((it) => it.name).sort().join('|')
-  return names(body.items) !== names(res.items)
+  const key = (it) =>
+    JSON.stringify([
+      it.name,
+      it.qty,
+      !!it.masked,
+      it.mask_label || '',
+      it.identify_dc || 0,
+      it.sale_class || 'normal',
+      it.ref?.game_id || '',
+      it.ref?.json?.value_cp ?? null,
+    ])
+  const keys = (list) => list.map(key).sort().join('\n')
+  return keys(body.items) !== keys(res.items)
 }
 
-// The settings PATCH for a typed sale percent, or { error }.
-export function salePercentBody(text) {
+// The settings PATCH for a typed sale percent: { body }, {} when it equals the
+// saved value (nothing to save), or { error }.
+export function salePercentBody(text, current) {
   const v = coinField(text)
   if (v === null || String(text ?? '').trim() === '' || v > 100) return { error: 'Sale percent must be a whole number from 0 to 100.' }
+  if (v === current) return {}
   return { body: { default_sale_percent: v } }
 }

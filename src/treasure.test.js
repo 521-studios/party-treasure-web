@@ -349,17 +349,40 @@ test('releaseBody refuses what the API would 400', () => {
 })
 
 test('isStaleRelease spots a replay of a different release', () => {
-  const body = { coins: { gp: 3 }, items: [{ name: 'Rope' }, { name: 'Peridot' }] }
-  const res = { ledger: { coins: { gp: 3 } }, items: [{ name: 'Peridot' }, { name: 'Rope' }] }
+  const { body } = releaseBody(
+    { lines: [cat({ qty: '2' }), custom({ value_gp: '3', masked: true, mask_label: 'gem', identify_dc: '15' })], coins: { ...noCoins, gp: '3' } },
+    'U',
+  )
+  // What the API stores and echoes: the sent fields, plus server-owned ones.
+  const echo = (it, extra = {}) => ({ id: 'I', owner: 'POOL', status: 'held', identified: false, sale_percent: 50, ...it, ...extra })
+  const res = { ledger: { coins: { gp: 3 } }, items: [echo(body.items[1]), echo(body.items[0])] }
   assert.equal(isStaleRelease(body, res), false)
   assert.equal(isStaleRelease(body, { ...res, ledger: { coins: { gp: 4 } } }), true)
-  assert.equal(isStaleRelease(body, { ...res, items: [{ name: 'Rope' }] }), true)
-  assert.equal(isStaleRelease(body, { items: [] }), true)
-  assert.equal(isStaleRelease(body, null), true)
+  assert.equal(isStaleRelease(body, { ...res, items: [res.items[0]] }), true)
+  for (const changed of [
+    { qty: 1 },
+    { masked: true },
+    { sale_class: 'pure_treasure' },
+    { name: 'Other' },
+    { ref: { game_id: 'Equipment:2' } },
+  ]) {
+    assert.equal(isStaleRelease(body, { ...res, items: [res.items[0], echo(body.items[0], changed)] }), true, JSON.stringify(changed))
+  }
+  for (const changed of [{ identify_dc: 16 }, { mask_label: 'rock' }, { ref: { json: { name: 'Peridot', value_cp: 301 } } }]) {
+    assert.equal(isStaleRelease(body, { ...res, items: [echo(body.items[1], changed), res.items[1]] }), true, JSON.stringify(changed))
+  }
+})
+
+test('releaseBody rounds gp to the nearest copper and drops a blank identify DC', () => {
+  const { body } = releaseBody({ lines: [custom({ value_gp: '0.29' }), cat({ masked: true, identify_dc: '' })], coins: noCoins }, 'U')
+  assert.equal(body.items[0].ref.json.value_cp, 29) // 0.29 * 100 is 28.999…
+  assert.equal('identify_dc' in body.items[1], false)
 })
 
 test('salePercentBody accepts 0..100 whole numbers only', () => {
   assert.deepEqual(salePercentBody('0').body, { default_sale_percent: 0 })
   assert.deepEqual(salePercentBody(' 100 ').body, { default_sale_percent: 100 })
   for (const bad of ['', '101', '-1', '50.5', 'half']) assert.ok(salePercentBody(bad).error, bad)
+  assert.deepEqual(salePercentBody(' 50', 50), {}) // unchanged: nothing to save
+  assert.deepEqual(salePercentBody('0', 50).body, { default_sale_percent: 0 })
 })

@@ -44,6 +44,7 @@ export default function PartyRules({ gameID, isGM }) {
       .catch((e) => {
         if (e?.status === 409) {
           setError('Someone else changed the sale rules first; showing theirs. Make your change again if you still want it.')
+          setPct(String(settings.default_sale_percent))
           load()
         } else {
           setError(`Not saved: ${errorMessage(e)}`)
@@ -53,14 +54,13 @@ export default function PartyRules({ gameID, isGM }) {
       .finally(() => setSaving(false))
   }
   const commitPct = () => {
-    if (pct.trim() === String(settings.default_sale_percent)) return
-    const { body, error: bad } = salePercentBody(pct)
+    const { body, error: bad } = salePercentBody(pct, settings.default_sale_percent)
     if (bad) {
       setError(bad)
       setPct(String(settings.default_sale_percent))
       return
     }
-    save(body)
+    if (body) save(body)
   }
 
   const proceedsText = settings.sale_proceeds === 'pool' ? 'the party pool' : "the item's owner"
