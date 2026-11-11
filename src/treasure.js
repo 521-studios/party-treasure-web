@@ -271,7 +271,9 @@ export const LEDGER_KINDS = {
 
 export function ledgerRows(ledger, items, chars) {
   return [...(ledger || [])]
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)) // ULID ids: the API's own order
+    // By time, parsed (Go trims trailing zeros, so the at strings don't sort), then
+    // by id. Not by id alone: client ULIDs are minted when a form opens.
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .map((e) => {
       let moves = allocationRows(e, chars)
       if (!moves.length && (e.kind === 'release' || e.kind === 'sale')) {
