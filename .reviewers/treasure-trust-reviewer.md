@@ -21,3 +21,7 @@ verification: evidence-query — quotes the code that reads, fetches or joins an
 ### Severity
 
 P1 any path that exposes an unidentified masked item's identity to a non-GM, or a displayed balance/share the ledger doesn't hold; P2 money math or label logic inline in a component instead of a tested helper; P3 naming and display nits.
+
+
+## Scratch copies only
+Destructive or proof checks (mutations, `.reviewers/bin/mutant.sh`, anything that writes files) run in a scratch copy, never the real checkout. Give the copy its own `git init` when a tool calls `git rev-parse`. Never edit, stage, revert or clean the working tree.

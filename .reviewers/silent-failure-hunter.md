@@ -73,3 +73,7 @@ For each finding, emit a comment with:
 - **Suggested fix** — minimal change with a code snippet when applicable
 
 Be thorough but proportional. The goal is to prevent the debugging nightmare a silent failure causes — not to flag every nuance of error-handling style.
+
+
+## Scratch copies only
+Destructive or proof checks (mutations, `.reviewers/bin/mutant.sh`, anything that writes files) run in a scratch copy, never the real checkout. Give the copy its own `git init` when a tool calls `git rev-parse`. Never edit, stage, revert or clean the working tree.
