@@ -43,8 +43,10 @@ export function onUserChange(cb) {
   }
 }
 
+// The current query (e.g. ?campaign=) rides along as OIDC state, so a link
+// opened signed-out lands on the same campaign after sign-in.
 export function login() {
-  return userManager.signinRedirect()
+  return userManager.signinRedirect({ state: window.location.search })
 }
 
 // Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens.
