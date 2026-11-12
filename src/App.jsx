@@ -7,12 +7,30 @@ import TreasureView from './components/TreasureView.jsx'
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
 
+// The selected campaign lives in the query string (`/?campaign=<id>`, as in
+// encounter-builder-web), so a reload, back/forward or shared link keeps it.
+const campaignParam = () => new URLSearchParams(window.location.search).get('campaign')
+
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
-  const [campaign, setCampaign] = useState(null) // the selected game { id, name, am_gm }
+  const [campaignId, setCampaignId] = useState(campaignParam)
+  const [games, setGames] = useState(null)
+  const campaign = games?.find((g) => String(g.id) === campaignId) ?? null // { id, name, am_gm }
   const [sub, setSub] = useState(null) // OIDC subject = the lets-roll user id (finds my characters)
   const booted = useRef(false)
+
+  const select = (g) => {
+    const id = String(g.id)
+    if (id !== campaignParam()) window.history.pushState({}, '', `/?campaign=${encodeURIComponent(id)}`)
+    setCampaignId(id)
+  }
+
+  useEffect(() => {
+    const onPop = () => setCampaignId(campaignParam())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
@@ -64,7 +82,7 @@ export default function App() {
 
       {status === 'authed' ? (
         <>
-          <CampaignList onSelect={setCampaign} selectedId={campaign?.id} />
+          <CampaignList onSelect={select} onLoad={setGames} selectedId={campaign?.id} />
           {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} sub={sub} /> : null}
         </>
       ) : null}
