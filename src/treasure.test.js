@@ -4,6 +4,7 @@ import {
   replaceItem,
   itemLabel,
   ownerOptions,
+  ledgerRows,
   formatCurrency,
   characters,
   ownerName,
@@ -481,4 +482,48 @@ test('ownerOptions: pool first, then the roster; an unlisted current owner stays
   ])
   assert.deepEqual(ownerOptions(chars, 'CHARACTER#9').map((o) => o.owner), ['POOL', 'CHARACTER#2', 'CHARACTER#9'])
   assert.deepEqual(ownerOptions(undefined, 'POOL').map((o) => o.owner), ['POOL'])
+})
+
+test('ledgerRows: newest first, named moves, pool credit for unallocated release/sale, item labels', () => {
+  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn' }]
+  const items = [
+    { id: 'i1', name: 'Dagger', status: 'sold' },
+    { id: 'i2', name: 'a red potion', masked: true, identified: false },
+  ]
+  const ledger = [
+    { id: 'L1', kind: 'release', coins: { gp: 3 }, at: '2026-11-11T10:00:00Z', item_ids: ['i2'] },
+    { id: 'L3', kind: 'sale', coins: { gp: 1 }, at: '2026-11-11T12:00:00Z', item_ids: ['i1'], allocations: [{ owner: 'CHARACTER#2', coins: { gp: 1 } }] },
+    { id: 'L2', kind: 'split', coins: { sp: 1 }, at: '2026-11-11T11:00:00Z', note: 'too small' },
+    { id: 'L4', kind: 'adjust', coins: { gp: -1 }, at: '2026-11-11T13:00:00Z', allocations: [{ owner: 'CHARACTER#9', coins: { gp: -1 } }, { owner: 'POOL', coins: {} }] },
+  ]
+  const rows = ledgerRows(ledger, items, chars)
+  assert.deepEqual(rows.map((r) => r.id), ['L4', 'L3', 'L2', 'L1'])
+  assert.deepEqual(rows[0].moves.map((m) => [m.name, m.coins]), [['CHARACTER#9', { gp: -1 }]]) // zero row dropped, unknown owner kept raw
+  assert.equal(rows[1].label, 'Sold')
+  assert.deepEqual(rows[1].items, ['Dagger']) // sold items still resolve
+  assert.deepEqual(rows[1].moves.map((m) => m.name), ['Aragorn'])
+  assert.deepEqual(rows[2].moves, []) // a split that moved nothing
+  assert.equal(rows[2].note, 'too small')
+  assert.deepEqual(rows[3].moves.map((m) => [m.name, m.coins]), [['Party pool', { gp: 3 }]])
+  assert.deepEqual(rows[3].items, ['a red potion']) // the masked label, never the identity
+  assert.deepEqual(ledgerRows(undefined, [], []), [])
+})
+
+test('ledgerRows: orders by parsed time then id, credits an unallocated sale to the pool, keeps unknown kinds, never sorts the input', () => {
+  // Go trims trailing zeros, so string order on `at` puts :05Z after :05.5Z; and
+  // 00Z has the highest id (its client ULID was minted early) but happened last.
+  const ledger = [
+    { id: '01A', kind: 'sale', coins: { gp: 2 }, at: '2026-11-11T10:00:05Z' },
+    { id: '01B', kind: 'bonus', coins: {}, at: '2026-11-11T10:00:05.5Z' },
+    { id: '01C', kind: 'adjust', coins: {}, at: '2026-11-11T10:00:05.25Z', note: '' },
+    { id: '00Z', kind: 'adjust', coins: {}, at: '2026-11-11T10:00:09Z' },
+    { id: '01D', kind: 'adjust', coins: {}, at: '2026-11-11T10:00:05.5Z' }, // same instant as 01B: id breaks the tie
+  ]
+  const before = ledger.map((e) => e.id)
+  const rows = ledgerRows(ledger, [], []).filter((r) => r.id !== '00Z' && r.id !== '01D')
+  assert.deepEqual(ledgerRows(ledger, [], []).map((r) => r.id), ['00Z', '01D', '01B', '01C', '01A'])
+  assert.deepEqual(ledger.map((e) => e.id), before)
+  assert.deepEqual(rows[2].moves.map((m) => [m.name, m.coins]), [['Party pool', { gp: 2 }]])
+  assert.equal(rows[0].label, 'bonus')
+  assert.equal(rows[0].note, '')
 })

@@ -257,6 +257,39 @@ export function tradeItemNames(trade, items) {
   })
 }
 
+// The ledger as history rows, newest first: what happened, to whom, and which
+// items. A release or sale with no allocations credited the pool (as Balances
+// counts it); other kinds without allocations moved nothing.
+export const LEDGER_KINDS = {
+  release: 'Treasure added',
+  sale: 'Sold',
+  split: 'Split',
+  assign: 'Assigned',
+  adjust: 'Adjusted',
+  trade: 'Trade',
+}
+
+export function ledgerRows(ledger, items, chars) {
+  return [...(ledger || [])]
+    // By time, parsed (Go trims trailing zeros, so the at strings don't sort), then
+    // by id. Not by id alone: client ULIDs are minted when a form opens.
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .map((e) => {
+      let moves = allocationRows(e, chars)
+      if (!moves.length && (e.kind === 'release' || e.kind === 'sale')) {
+        moves = [{ owner: POOL, name: 'Party pool', coins: e.coins }]
+      }
+      return {
+        id: e.id,
+        at: e.at,
+        label: LEDGER_KINDS[e.kind] || e.kind,
+        items: tradeItemNames(e, items),
+        moves: moves.filter((m) => formatCurrency(m.coins) !== '—'),
+        note: e.note || '',
+      }
+    })
+}
+
 export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
 
 // One empty intake line. ref stays null until the GM picks a catalog item or makes

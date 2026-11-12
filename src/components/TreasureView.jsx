@@ -9,6 +9,7 @@ import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
 import PartyRules from './PartyRules.jsx'
 import Trades from './Trades.jsx'
+import History from './History.jsx'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), then my items, the pool's, and everyone else's. Clicking a name
@@ -155,6 +156,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       ) : null}
 
       <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} />
+      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} />
     </section>
   )
 }
