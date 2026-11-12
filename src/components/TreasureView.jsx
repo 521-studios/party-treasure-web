@@ -70,17 +70,19 @@ export default function TreasureView({ gameID, isGM, sub }) {
   // Refetch in place (no loading flash) so balances come from the server's ledger;
   // the client never re-derives them. Also polled, so other clients' changes show
   // up; a success clears any earlier failure.
+  const seq = useRef(0) // latest-wins: a slow poll must not overwrite a newer refetch or PATCH
   const onRefresh = () => {
     const g = gameID
+    const n = ++seq.current
     party
       .getTreasure(g)
       .then((d) => {
-        if (current.current !== g) return
+        if (current.current !== g || n !== seq.current) return
         setData(expectShape(d, 'object', 'the treasure API'))
         setError(null)
         setRefreshError(null)
       })
-      .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
+      .catch((e) => current.current === g && n === seq.current && setRefreshError(errorMessage(e)))
   }
   const refresh = useRef(onRefresh)
   refresh.current = onRefresh
@@ -92,7 +94,10 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const items = withNames(data.items, names)
   const groups = groupItems(items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
-  const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
+  const onItemChange = (updated) => {
+    seq.current++ // an in-flight poll predates this PATCH
+    setData((d) => replaceItem(d, updated))
+  }
   // Create then open: the first released item opens, on the refreshed list.
   const onReleased = (items) => {
     if (items[0]) setOpenID(items[0].id)
