@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   replaceItem,
   itemLabel,
+  ownerOptions,
   formatCurrency,
   characters,
   ownerName,
@@ -470,4 +471,14 @@ test('onlyOpen drops errors for trades no longer open', () => {
   const errs = { t1: 'accept: 409', t2: 'decline: 500' }
   assert.deepEqual(onlyOpen(errs, ['t2', 't3']), { t2: 'decline: 500' })
   assert.deepEqual(onlyOpen(errs, []), {})
+})
+
+test('ownerOptions: pool first, then the roster; an unlisted current owner stays selectable', () => {
+  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn', userId: '7' }]
+  assert.deepEqual(ownerOptions(chars, 'POOL'), [
+    { owner: 'POOL', name: 'Party pool' },
+    { owner: 'CHARACTER#2', name: 'Aragorn' },
+  ])
+  assert.deepEqual(ownerOptions(chars, 'CHARACTER#9').map((o) => o.owner), ['POOL', 'CHARACTER#2', 'CHARACTER#9'])
+  assert.deepEqual(ownerOptions(undefined, 'POOL').map((o) => o.owner), ['POOL'])
 })

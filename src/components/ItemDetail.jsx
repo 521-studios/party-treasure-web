@@ -3,14 +3,14 @@ import { ItemCard, itemPriceCp } from '@521studios/pfsrd2-display'
 import { errorMessage, expectItem, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { isHidden, refSource, variantIndex, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
+import { isHidden, ownerOptions, refSource, variantIndex, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 // The opened item's detail: the library ItemCard for a catalog or derived item, the
 // masked card (label only) when the identity is withheld, or name + value for
 // freeform loot. A hidden item is never fetched — refSource fails closed for players.
 // A GM also gets the sale controls.
-export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, onRefresh }) {
+export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, onSold, onRefresh }) {
   const src = refSource(item, isGM)
   const [entry, setEntry] = useState(null)
   const [error, setError] = useState(null)
@@ -42,6 +42,7 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
     <SaleControls
       item={item}
       gameID={gameID}
+      chars={chars}
       offerCp={offerCp}
       priceStatus={priceStatus}
       onItemChange={onItemChange}
@@ -105,7 +106,7 @@ function VariantCard({ data, name }) {
 // GM only: the for-sale flag and sale percent save as soon as they change (no Save
 // button); the PATCH returns the full item, which replaces this one in the list.
 // Pure treasure always sells at 100%, so its percent is locked.
-function SaleControls({ item, gameID, offerCp, priceStatus, onItemChange, onSold, onRefresh }) {
+function SaleControls({ item, gameID, chars, offerCp, priceStatus, onItemChange, onSold, onRefresh }) {
   const [pct, setPct] = useState(String(item.sale_percent))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -139,6 +140,16 @@ function SaleControls({ item, gameID, offerCp, priceStatus, onItemChange, onSold
 
   return (
     <div className="sale-controls">
+      <label>
+        Held by{' '}
+        <select value={item.owner} disabled={busy || selling} onChange={(e) => save({ owner: e.target.value })}>
+          {ownerOptions(chars, item.owner).map((o) => (
+            <option key={o.owner} value={o.owner}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label>
         <input
           type="checkbox"
