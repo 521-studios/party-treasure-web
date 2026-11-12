@@ -3,6 +3,7 @@ import { errorMessage, expectShape } from '../api/errors.js'
 import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
+import { startPolling, POLL_MS } from '../poll.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
@@ -66,6 +67,25 @@ export default function TreasureView({ gameID, isGM, sub }) {
     })
   }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Refetch in place (no loading flash) so balances come from the server's ledger;
+  // the client never re-derives them. Also polled, so other clients' changes show
+  // up; a success clears any earlier failure.
+  const onRefresh = () => {
+    const g = gameID
+    party
+      .getTreasure(g)
+      .then((d) => {
+        if (current.current !== g) return
+        setData(expectShape(d, 'object', 'the treasure API'))
+        setError(null)
+        setRefreshError(null)
+      })
+      .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
+  }
+  const refresh = useRef(onRefresh)
+  refresh.current = onRefresh
+  useEffect(() => startPolling(() => refresh.current(), POLL_MS), [])
+
   if (error) return <p className="error" role="alert">Could not load treasure: {error}</p>
   if (data === null) return <p className="muted">Loading treasure…</p>
 
@@ -73,16 +93,6 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const groups = groupItems(items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
   const onItemChange = (updated) => setData((d) => replaceItem(d, updated))
-  // Refetch in place (no loading flash) so balances come from the server's ledger;
-  // the client never re-derives them.
-  const onRefresh = () => {
-    setRefreshError(null)
-    const g = gameID
-    party
-      .getTreasure(g)
-      .then((d) => current.current === g && setData(expectShape(d, 'object', 'the treasure API')))
-      .catch((e) => current.current === g && setRefreshError(errorMessage(e)))
-  }
   // Create then open: the first released item opens, on the refreshed list.
   const onReleased = (items) => {
     if (items[0]) setOpenID(items[0].id)
