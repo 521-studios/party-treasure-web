@@ -12,6 +12,8 @@ for p in "$f" "$@"; do
 done
 for t in "$@"; do
   case $t in *.test.js) ;; *) echo "refusing $t: not a *.test.js file, so no test would run"; exit 2 ;; esac
+  # the empty-file count below matches paths without spaces only
+  case $t in *' '*) echo "refusing $t: a space in the path breaks the baseline check"; exit 2 ;; esac
 done
 repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/mutant.XXXXXX")
@@ -32,9 +34,12 @@ run() {
 }
 # A failing baseline (broken tests, or systemd-run itself failing) would read as KILLED.
 run "$@" || { echo "BROKEN (exit $?): the unmutated tests fail, so no mutant can be judged"; exit 2; }
-# Zero tests, or all skipped, also pass and would read as SURVIVED. An empty file
-# shows as one passing "test" named after its path, so require a real one.
-grep -E '^ *✔ ' "$tmp/out" | grep -qvE '^ *✔ [^ ]+\.test\.js \(' ||
+# Zero tests, or all skipped/todo, also pass and would read as SURVIVED. On node 24
+# "ℹ pass" counts tests only (not suites, skips or todos), but an empty file adds
+# one pass named after its path, so subtract those and require a real one left.
+pass=$(sed -n 's/^ℹ pass //p' "$tmp/out")
+files=$(grep -cE '^ *✔ [^ ]+\.test\.js \(' "$tmp/out" || true)
+[ "$(( ${pass:-0} - files ))" -gt 0 ] ||
   { echo "BROKEN: the unmutated tests pass no real test, so no mutant can be judged"; exit 2; }
 cp "$f" "$tmp/orig"
 sed --sandbox -i "$expr" "$f"
