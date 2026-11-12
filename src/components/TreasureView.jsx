@@ -135,7 +135,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       </table>
       <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} />
       {isGM ? <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} /> : null}
-      {isGM ? <MoveCoins key={gameID} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
+      {isGM ? <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
 
       {groups.mine.length ? (
         <>
@@ -154,7 +154,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
         </>
       ) : null}
 
-      <Trades key={gameID} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} />
+      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} />
     </section>
   )
 }

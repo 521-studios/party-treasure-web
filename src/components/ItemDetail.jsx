@@ -49,10 +49,13 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
       onRefresh={onRefresh}
     />
   ) : null
+  // Every masked kind (catalog, custom or none) needs a way out of masking.
+  const identifyCtl = isGM && isHidden(item) ? <IdentifyControl item={item} gameID={gameID} onItemChange={onItemChange} /> : null
 
   if (src.kind === 'none') {
     return (
       <>
+        {identifyCtl}
         {sale}
         <p className="muted">No details recorded for this item.</p>
       </>
@@ -63,6 +66,7 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
     const cp = src.data.value_cp
     return (
       <>
+        {identifyCtl}
         {sale}
         <div className="item-detail-custom">
           <strong>{src.data.name || item.name}</strong>
@@ -74,7 +78,7 @@ export default function ItemDetail({ item, isGM, gameID, onItemChange, onSold, o
 
   return (
     <>
-      {isGM && isHidden(item) ? <IdentifyControl item={item} gameID={gameID} onItemChange={onItemChange} /> : null}
+      {identifyCtl}
       {sale}
       {error ? <p className="error" role="alert">Could not load item: {error}</p> : null}
       {!data && !error ? <p className="muted">Loading item…</p> : null}
