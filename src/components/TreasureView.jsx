@@ -70,7 +70,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   // Refetch in place (no loading flash) so balances come from the server's ledger;
   // the client never re-derives them. Also polled, so other clients' changes show
   // up; a success clears any earlier failure.
-  const seq = useRef(0) // latest-wins: a slow poll must not overwrite a newer refetch or PATCH
+  const seq = useRef(0) // latest-wins: a slow poll must not overwrite a newer refetch
   const onRefresh = () => {
     const g = gameID
     const n = ++seq.current
@@ -94,19 +94,17 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const items = withNames(data.items, names)
   const groups = groupItems(items, chars, sub)
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
+  // Show the PATCH result now; the refetch (now the latest) supersedes any older one in flight.
   const onItemChange = (updated) => {
-    seq.current++ // an in-flight poll predates this PATCH
     setData((d) => replaceItem(d, updated))
+    onRefresh()
   }
   // Create then open: the first released item opens, on the refreshed list.
   const onReleased = (items) => {
     if (items[0]) setOpenID(items[0].id)
     onRefresh()
   }
-  const onSold = (sold) => {
-    onItemChange(sold)
-    onRefresh()
-  }
+  const onSold = onItemChange
   const list = (items, showOwner) => (
     <ItemList
       items={items}
