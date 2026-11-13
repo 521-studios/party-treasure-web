@@ -1,32 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { salePercentBody } from '../treasure.js'
+import { startPolling, POLL_MS } from '../poll.js'
+import { salePercentBody, polledField } from '../treasure.js'
 
-// The party's sale rules, inline (no Settings page or link). Players read them; the
+// The party's sale and coin rules, inline (no Settings page or link). Players read them; the
 // GM edits in place and each change saves as it's made: the percent when the field
 // is left or Enter is pressed, where proceeds go on pick. A 409 means another edit
 // landed first, so the server's settings are reloaded over the GM's change.
-export default function PartyRules({ gameID, isGM }) {
+export default function PartyRules({ gameID, isGM, onSettings }) {
   const [settings, setSettings] = useState(null)
   const [pct, setPct] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const shownPct = useRef(null) // the saved percent the field last showed
+  const seq = useRef(0) // a load lands only if nothing (a newer load or a save) started since
+  const loadFailed = 'Could not load the party rules'
+  const showPct = (v) => {
+    shownPct.current = String(v)
+    setPct(shownPct.current)
+  }
 
-  const load = () =>
-    party
+  // Polled too: the coin rule decides which payments the API accepts, so a GM's
+  // change must reach every open page. A percent the GM is mid-typing is kept.
+  const load = () => {
+    const n = ++seq.current
+    return party
       .getSettings(gameID)
       .then((s) => {
+        if (n !== seq.current) return
         const got = expectShape(s, 'object', 'the party settings')
+        const next = String(got.default_sale_percent)
         setSettings(got)
-        setPct(String(got.default_sale_percent))
+        onSettings?.(got)
+        setPct((p) => polledField(p, shownPct.current, next))
+        shownPct.current = next
+        setError((e) => (e?.startsWith(loadFailed) ? null : e))
       })
-      .catch((e) => setError(`Could not load the sale rules: ${errorMessage(e)}`))
+      // A failed poll keeps the rules on screen; only a first load failing is shown.
+      .catch((e) => n === seq.current && shownPct.current === null && setError(`${loadFailed}: ${errorMessage(e)}`))
+  }
 
   useEffect(() => {
     setSettings(null)
     setError(null)
+    shownPct.current = null
     load()
+    return startPolling(load, POLL_MS)
   }, [gameID]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!settings) return error ? <p className="error" role="alert">{error}</p> : null
@@ -34,21 +54,24 @@ export default function PartyRules({ gameID, isGM }) {
   const save = (body) => {
     setSaving(true)
     setError(null)
+    seq.current++ // a poll already in flight may predate this save: drop it
     party
       .updateSettings(gameID, body)
       .then((s) => {
+        seq.current++
         const got = expectShape(s, 'object', 'the party settings')
         setSettings(got)
-        setPct(String(got.default_sale_percent))
+        onSettings?.(got)
+        showPct(got.default_sale_percent)
       })
       .catch((e) => {
         if (e?.status === 409) {
-          setError('Someone else changed the sale rules first; showing theirs. Make your change again if you still want it.')
-          setPct(String(settings.default_sale_percent))
+          setError('Someone else changed the party rules first; showing theirs. Make your change again if you still want it.')
+          showPct(settings.default_sale_percent)
           load()
         } else {
           setError(`Not saved: ${errorMessage(e)}`)
-          setPct(String(settings.default_sale_percent))
+          showPct(settings.default_sale_percent)
         }
       })
       .finally(() => setSaving(false))
@@ -57,18 +80,19 @@ export default function PartyRules({ gameID, isGM }) {
     const { body, error: bad } = salePercentBody(pct, settings.default_sale_percent)
     if (bad) {
       setError(bad)
-      setPct(String(settings.default_sale_percent))
+      showPct(settings.default_sale_percent)
       return
     }
     if (body) save(body)
   }
 
   const proceedsText = settings.sale_proceeds === 'pool' ? 'the party pool' : "the item's owner"
+  const exact = settings.coin_rule === 'exact'
   if (!isGM) {
     return (
       <p className="party-rules muted">
         Items sell for {settings.default_sale_percent}% of their price (pure treasure at full price); the coins go to{' '}
-        {proceedsText}.
+        {proceedsText}. {exact ? 'Trades need exact change: each coin type on its own.' : 'Trades make change: any coins of enough value pay.'}
       </p>
     )
   }
@@ -105,6 +129,18 @@ export default function PartyRules({ gameID, isGM }) {
         >
           <option value="owner">the item's owner</option>
           <option value="pool">the party pool</option>
+        </select>
+      </label>{' '}
+      <label>
+        · Trades{' '}
+        <select
+          aria-label="coin rule"
+          value={settings.coin_rule || 'fungible'}
+          disabled={saving}
+          onChange={(e) => save({ coin_rule: e.target.value })}
+        >
+          <option value="fungible">make change (any coins of enough value)</option>
+          <option value="exact">need exact change (each coin type on its own)</option>
         </select>
       </label>
       {saving ? <span className="muted"> saving…</span> : null}

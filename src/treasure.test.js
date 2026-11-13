@@ -8,6 +8,8 @@ import {
   tradesFor,
   formatCurrency,
   formatBalance,
+  balanceText,
+  polledField,
   characters,
   ownerName,
   groupItems,
@@ -631,4 +633,16 @@ test('formatBalance: mixed signs show as one value, same-sign as stored', () => 
   assert.equal(formatBalance({ sp: -5 }), '-5 sp')
   assert.equal(formatBalance(undefined), '—')
   assert.equal(formatCurrency({ gp: 18, sp: -10 }), '18 gp -10 sp') // ledger rows: as recorded
+})
+
+test('balanceText: exact change shows coins as stored, fungible by value', () => {
+  assert.equal(balanceText({ gp: 18, sp: -10 }, 'exact'), '18 gp -10 sp')
+  assert.equal(balanceText({ gp: 18, sp: -10 }, 'fungible'), '17 gp')
+  assert.equal(balanceText({ gp: 18, sp: -10 }, null), '17 gp') // settings not loaded yet
+})
+
+test('polledField: a poll updates the field unless the user is mid-edit', () => {
+  assert.equal(polledField('', null, '50'), '50') // first load
+  assert.equal(polledField('50', '50', '40'), '40') // untouched: take the server's
+  assert.equal(polledField('35', '50', '40'), '35') // being edited: keep the typing
 })

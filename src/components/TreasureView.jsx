@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, isHidden, formatBalance, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -26,6 +26,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [refreshError, setRefreshError] = useState(null)
   const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
   const [namesFailed, setNamesFailed] = useState(0)
+  const [coinRule, setCoinRule] = useState({ gameID, rule: null }) // from PartyRules' settings
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
@@ -150,12 +151,12 @@ export default function TreasureView({ gameID, isGM, sub }) {
           {balanceRows(data.balances, chars).map((r) => (
             <tr key={r.owner}>
               <th scope="row">{r.name}</th>
-              <td>{formatBalance(r.coins)}</td>
+              <td>{balanceText(r.coins, coinRule.gameID === gameID ? coinRule.rule : null)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} />
+      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
       {isGM ? <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} /> : null}
       {isGM ? <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
 
@@ -180,7 +181,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
         </>
       ) : null}
 
-      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => setTrades({ gameID, list })} />
+      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
       <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
     </section>
   )

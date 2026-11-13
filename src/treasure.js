@@ -37,6 +37,14 @@ export function formatCurrency(coins) {
 // (18 gp, −10 sp); show it as its copper value in gp/sp/cp (17 gp). Same-sign
 // balances show as stored. Balances only: ledger rows show what was recorded.
 const CP_PER = { pp: 1000, gp: 100, sp: 10, cp: 1 }
+
+// A balance cell under the party's coin rule. Exact change shows the coins as
+// stored, since that's what can pay; otherwise (fungible, or not loaded yet) by value.
+// A polled form field's next text: the server's value, unless the user has edited
+// the field away from what it last showed (shown null: nothing shown yet).
+export const polledField = (text, shown, next) => (shown === null || text === shown ? next : text)
+
+export const balanceText = (coins, coinRule) => (coinRule === 'exact' ? formatCurrency(coins) : formatBalance(coins))
 export function formatBalance(coins) {
   const vals = DENOMS.map((d) => coins?.[d] || 0)
   if (!vals.some((v) => v > 0) || !vals.some((v) => v < 0)) return formatCurrency(coins)
