@@ -3,10 +3,11 @@ import { ledgerRows, formatCurrency } from '../treasure.js'
 
 const SHOWN = 10
 
-// Read-only coin and treasure history from the party ledger, newest first.
-export default function History({ ledger, items, chars }) {
+// Read-only history, newest first: the coin ledger, accepted trades (items, both
+// sides and the typed note) and item events (identifies, GM moves).
+export default function History({ ledger, items, chars, trades }) {
   const [all, setAll] = useState(false)
-  const rows = ledgerRows(ledger, items, chars)
+  const rows = ledgerRows(ledger, items, chars, trades)
   const shown = all ? rows : rows.slice(0, SHOWN)
 
   return (
@@ -18,6 +19,7 @@ export default function History({ ledger, items, chars }) {
             <li key={r.id}>
               <span className="muted">{new Date(r.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}</span>{' '}
               <strong>{r.label}</strong>
+              {r.who ? ` ${r.who}` : ''}
               {r.items.length ? `: ${r.items.join(', ')}` : ''}
               {r.moves.length ? ` · ${r.moves.map((m) => `${m.name} ${formatCurrency(m.coins)}`).join(', ')}` : ''}
               {r.note ? <span className="muted"> · {r.note}</span> : null}

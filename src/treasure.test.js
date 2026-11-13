@@ -537,6 +537,33 @@ test('ownerOptions: pool first, then the roster; an unlisted current owner stays
   assert.deepEqual(ownerOptions(undefined, 'POOL').map((o) => o.owner), ['POOL'])
 })
 
+test('ledgerRows: trades, gives, identifies and GM moves join the ledger', () => {
+  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn' }, { owner: 'CHARACTER#3', name: 'Frodo' }]
+  const items = [
+    { id: 'i1', name: 'Dagger', history: [{ at: '2026-11-13T09:00:00Z', kind: 'released' }, { at: '2026-11-13T10:00:00Z', kind: 'assigned', note: 'trade T1' }] },
+    { id: 'i2', name: 'Healing Potion', identified: true, history: [{ at: '2026-11-13T11:00:00Z', kind: 'identified' }, { at: '2026-11-13T12:00:00Z', kind: 'assigned', note: 'trade T2' }] },
+    { id: 'i3', name: 'red potion', masked: true, history: [{ at: '2026-11-13T13:00:00Z', kind: 'assigned', note: 'CHARACTER#3' }, { at: '2026-11-13T13:30:00Z', kind: 'assigned', note: 'gm says' }] },
+  ]
+  const ledger = [{ id: 'L1', kind: 'trade', note: 'trade T2', at: '2026-11-13T12:00:00Z', coins: { gp: 1 }, allocations: [{ owner: 'CHARACTER#2', coins: { gp: -1 } }, { owner: 'CHARACTER#3', coins: { gp: 1 } }] }]
+  const trades = [
+    { id: 'T1', status: 'accepted', from: 'POOL', to: 'CHARACTER#2', item_ids: ['i1'], coins: {}, created_at: '2026-11-13T09:30:00Z', resolved_at: '2026-11-13T10:00:00Z' },
+    { id: 'T2', status: 'accepted', from: 'CHARACTER#2', to: 'CHARACTER#3', item_ids: ['i2'], coins: { gp: 1 }, note: 'for the road', created_at: '2026-11-13T11:30:00Z', resolved_at: '2026-11-13T12:00:00Z' },
+    { id: 'T3', status: 'declined', from: 'CHARACTER#3', to: 'CHARACTER#2', item_ids: ['i2'], coins: {}, created_at: '2026-11-13T12:30:00Z' },
+  ]
+  const rows = ledgerRows(ledger, items, chars, trades)
+  assert.deepEqual(rows.map((r) => [r.label, r.who, r.items.join(), r.note]), [
+    ['Moved', '', 'red potion', 'gm says'], // a GM note replaced the owner: say what we know
+    ['Moved', 'to Frodo', 'red potion', ''],
+    ['Trade', 'Aragorn → Frodo', 'Healing Potion', 'for the road'], // replaces ledger L1
+    ['Identified', '', 'Healing Potion', ''],
+    ['Given', 'Party pool → Aragorn', 'Dagger', ''],
+  ])
+  assert.deepEqual(rows[2].moves.map((m) => [m.name, m.coins.gp]), [['Aragorn', -1], ['Frodo', 1]])
+  assert.deepEqual(rows[4].moves, []) // an item-only give moves no coins
+  // Before the trade list loads, the ledger's own trade row still shows.
+  assert.ok(ledgerRows(ledger, items, chars, null).some((r) => r.id === 'L1'))
+})
+
 test('ledgerRows: newest first, named moves, pool credit for unallocated release/sale, item labels', () => {
   const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn' }]
   const items = [

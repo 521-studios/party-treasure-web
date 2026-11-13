@@ -298,25 +298,48 @@ export const LEDGER_KINDS = {
   trade: 'Trade',
 }
 
-export function ledgerRows(ledger, items, chars) {
-  return [...(ledger || [])]
-    // By time, parsed (Go trims trailing zeros, so the at strings don't sort), then
-    // by id. Not by id alone: client ULIDs are minted when a form opens.
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+const neg = (c) => Object.fromEntries(MOVE_DENOMS.map((d) => [d, -(c?.[d] || 0)]))
+
+export function ledgerRows(ledger, items, chars, trades) {
+  const accepted = (trades || []).filter((t) => t.status === 'accepted')
+  // An accepted trade's coin entry (note "trade <id>") is replaced by the trade's own row.
+  const tradeNotes = new Set(accepted.map((t) => `trade ${t.id}`))
+  const rows = (ledger || [])
+    .filter((e) => !(e.kind === 'trade' && tradeNotes.has(e.note)))
     .map((e) => {
       let moves = allocationRows(e, chars)
       if (!moves.length && (e.kind === 'release' || e.kind === 'sale')) {
         moves = [{ owner: POOL, name: 'Party pool', coins: e.coins }]
       }
-      return {
-        id: e.id,
-        at: e.at,
-        label: LEDGER_KINDS[e.kind] || e.kind,
-        items: tradeItemNames(e, items),
-        moves: moves.filter((m) => formatCurrency(m.coins) !== '—'),
-        note: e.note || '',
+      return { id: e.id, at: e.at, label: LEDGER_KINDS[e.kind] || e.kind, who: '', items: tradeItemNames(e, items), moves, note: e.note || '' }
+    })
+  for (const t of accepted) {
+    rows.push({
+      id: `trade:${t.id}`,
+      at: t.resolved_at || t.created_at,
+      label: t.from === POOL ? 'Given' : 'Trade',
+      who: `${ownerName(t.from, chars)} → ${ownerName(t.to, chars)}`,
+      items: tradeItemNames(t, items),
+      moves: allocationRows({ allocations: [{ owner: t.from, coins: neg(t.coins) }, { owner: t.to, coins: t.coins }] }, chars),
+      note: t.note || '',
+    })
+  }
+  // Item events the ledger and trades don't carry: identifies, and GM moves from the
+  // item's owner picker (their note is the new owner; a trade's says "trade <id>").
+  for (const it of items || []) {
+    ;(it.history || []).forEach((ev, i) => {
+      const row = { id: `${it.id}:${i}`, at: ev.at, who: '', items: [itemLabel(it).text], moves: [], note: '' }
+      if (ev.kind === 'identified') rows.push({ ...row, label: 'Identified' })
+      else if (ev.kind === 'assigned' && !ev.note?.startsWith('trade ')) {
+        const owner = ev.note === POOL || ev.note?.startsWith('CHARACTER#')
+        rows.push({ ...row, label: 'Moved', who: owner ? `to ${ownerName(ev.note, chars)}` : '', note: owner ? '' : ev.note || '' })
       }
     })
+  }
+  for (const r of rows) r.moves = r.moves.filter((m) => formatCurrency(m.coins) !== '—')
+  // By time, parsed (Go trims trailing zeros, so the at strings don't sort), then
+  // by id. Not by id alone: client ULIDs are minted when a form opens.
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
 
 export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
