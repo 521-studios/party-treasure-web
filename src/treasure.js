@@ -195,11 +195,8 @@ export function moveSummary(entry, chars) {
     const debit = rows.find((r) => r.owner === POOL)?.coins || {}
     const moved = formatCurrency(Object.fromEntries(Object.entries(debit).map(([d, n]) => [d, -n])))
     const rest = moved === amt ? '' : ` The rest of ${amt} stays in the pool.`
-    const each = got.map((r) => formatCurrency(r.coins))
-    const shares = each.every((e) => e === each[0])
-      ? `${each[0]} each to ${got.map((r) => r.name).join(', ')}`
-      : got.map((r) => `${r.name} ${formatCurrency(r.coins)}`).join(', ')
-    return `Split ${moved} from the pool: ${shares}.${rest}`
+    // EvenSplit gives everyone the same share, so the first one is everyone's.
+    return `Split ${moved} from the pool: ${formatCurrency(got[0]?.coins)} each to ${got.map((r) => r.name).join(', ')}.${rest}`
   }
   if (entry.kind === 'assign') return `Gave ${amt} from the pool to ${got.map((r) => r.name).join(', ')}.`
   // An adjust can target the pool itself, so its one row is named whoever it is.

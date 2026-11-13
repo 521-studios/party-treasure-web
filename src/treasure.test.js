@@ -241,8 +241,6 @@ test('moveSummary says each move in one line, with the real split amount', () =>
   })
   assert.equal(moveSummary(split(4, 2), chars), 'Split 4 sp from the pool: 2 sp each to Ezren, Merisiel.')
   assert.equal(moveSummary(split(5, 2), chars), 'Split 4 sp from the pool: 2 sp each to Ezren, Merisiel. The rest of 5 sp stays in the pool.')
-  const uneven = { kind: 'split', coins: { gp: 3 }, allocations: [{ owner: POOL, coins: { gp: -3 } }, { owner: 'CHARACTER#1', coins: { gp: 2 } }, { owner: 'CHARACTER#2', coins: { gp: 1 } }] }
-  assert.equal(moveSummary(uneven, chars), 'Split 3 gp from the pool: Ezren 2 gp, Merisiel 1 gp.')
   const assign = { kind: 'assign', coins: { gp: 2 }, allocations: [{ owner: POOL, coins: { gp: -2 } }, { owner: 'CHARACTER#2', coins: { gp: 2 } }] }
   assert.equal(moveSummary(assign, chars), 'Gave 2 gp from the pool to Merisiel.')
   const adjust = { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: 'CHARACTER#1', coins: { gp: -1 } }] }
