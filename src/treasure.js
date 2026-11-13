@@ -183,6 +183,30 @@ export function allocationRows(entry, chars) {
   return (entry?.allocations || []).map((a) => ({ owner: a.owner, name: ownerName(a.owner, chars), coins: a.coins }))
 }
 
+// One readable line for a Move coins result (s9rv.10), instead of signed
+// per-owner rows ("Party pool: -5 sp"). A split that moved nothing is the
+// caller's case: it has no allocations.
+export function moveSummary(entry, chars) {
+  const rows = allocationRows(entry, chars)
+  const got = rows.filter((r) => r.owner !== POOL)
+  const amt = formatCurrency(entry.coins)
+  if (entry.kind === 'split') {
+    // What left the pool: the server keeps an uneven remainder there (EvenSplit).
+    const debit = rows.find((r) => r.owner === POOL)?.coins || {}
+    const moved = formatCurrency(Object.fromEntries(Object.entries(debit).map(([d, n]) => [d, -n])))
+    const rest = moved === amt ? '' : ` The rest of ${amt} stays in the pool.`
+    const each = got.map((r) => formatCurrency(r.coins))
+    const shares = each.every((e) => e === each[0])
+      ? `${each[0]} each to ${got.map((r) => r.name).join(', ')}`
+      : got.map((r) => `${r.name} ${formatCurrency(r.coins)}`).join(', ')
+    return `Split ${moved} from the pool: ${shares}.${rest}`
+  }
+  if (entry.kind === 'assign') return `Gave ${amt} from the pool to ${got.map((r) => r.name).join(', ')}.`
+  // An adjust can target the pool itself, so its one row is named whoever it is.
+  if (entry.kind === 'adjust') return `Adjusted ${rows.map((r) => r.name).join(', ')} by ${amt}.`
+  return `${amt} moved.`
+}
+
 // A ledger write answered with a different move than the one just sent: the
 // client_ulid replayed an earlier attempt that had landed (its response lost),
 // and the GM's edits since were not applied. Compares kind, coins, note and the
