@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
+import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -26,6 +26,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [refreshError, setRefreshError] = useState(null)
   const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
   const [namesFailed, setNamesFailed] = useState(0)
+  const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
@@ -179,8 +180,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
         </>
       ) : null}
 
-      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} />
-      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} />
+      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => setTrades({ gameID, list })} />
+      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
     </section>
   )
 }

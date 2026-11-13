@@ -24,7 +24,7 @@ const RECENT = 5 // resolved trades shown under the open ones
 // Trades between owners, open to every member. Who may act for which side is the
 // UI's call (myOwners); the API trusts the claimed sides for now. Offers are
 // checked again by the API at accept time, so a stale offer fails there with 409.
-export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
+export default function Trades({ gameID, isGM, sub, chars, items, onRefresh, onTrades }) {
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
   const [actionErrors, setActionErrors] = useState({}) // by trade id; outlives its row, which a reload may remove
@@ -38,7 +38,9 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
       .listTrades(gameID)
       .then((t) => {
         if (n !== seq.current) return
-        setTrades(expectShape(t, 'array', 'the trade list'))
+        const list = expectShape(t, 'array', 'the trade list')
+        setTrades(list)
+        onTrades?.(list)
         setError(null)
       })
       .catch((e) => n === seq.current && setError(errorMessage(e)))
