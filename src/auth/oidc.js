@@ -11,7 +11,7 @@ import { config } from '../config.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
-  throw new Error('VITE_OIDC_AUTHORITY is required (the lets-roll issuer URL)')
+  throw new Error('VITE_OIDC_AUTHORITY is required (the OIDC issuer URL)')
 }
 
 // Derived from the current origin so the same build works on localhost, staging,
