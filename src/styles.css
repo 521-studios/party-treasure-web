@@ -250,3 +250,27 @@ input.coin {
 .intake-line .item-search {
   flex: 1 1 16rem;
 }
+/* The masked checkbox, label and DC wrap as one unit, never the DC alone. */
+.intake-line .mask {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  white-space: nowrap;
+}
+.intake-line .mask input[aria-label='mask label'] {
+  width: 10rem;
+}
+/* pfsrd2-display's ItemSearch hard-codes a dark theme; match this light page. */
+.item-search .ItemSearch__input,
+.item-search .ItemSearch__level-input,
+.item-search .ItemSearch__facet-select,
+.item-search .ItemSearch__chip-input,
+.item-search .ItemSearch__chip-options {
+  background: #fff;
+  color: var(--fg);
+  border-color: var(--border);
+}
+.item-search .ItemSearch__result:hover,
+.item-search .ItemSearch__chip-option:hover {
+  background: #eee;
+}
