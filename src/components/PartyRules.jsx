@@ -14,22 +14,32 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const shownPct = useRef(null) // the saved percent the field last showed
+  const seq = useRef(0) // a load lands only if nothing (a newer load or a save) started since
+  const loadFailed = 'Could not load the party rules'
+  const showPct = (v) => {
+    shownPct.current = String(v)
+    setPct(shownPct.current)
+  }
 
   // Polled too: the coin rule decides which payments the API accepts, so a GM's
   // change must reach every open page. A percent the GM is mid-typing is kept.
-  const load = () =>
-    party
+  const load = () => {
+    const n = ++seq.current
+    return party
       .getSettings(gameID)
       .then((s) => {
+        if (n !== seq.current) return
         const got = expectShape(s, 'object', 'the party settings')
         const next = String(got.default_sale_percent)
         setSettings(got)
         onSettings?.(got)
         setPct((p) => polledField(p, shownPct.current, next))
         shownPct.current = next
+        setError((e) => (e?.startsWith(loadFailed) ? null : e))
       })
       // A failed poll keeps the rules on screen; only a first load failing is shown.
-      .catch((e) => shownPct.current === null && setError(`Could not load the party rules: ${errorMessage(e)}`))
+      .catch((e) => n === seq.current && shownPct.current === null && setError(`${loadFailed}: ${errorMessage(e)}`))
+  }
 
   useEffect(() => {
     setSettings(null)
@@ -44,22 +54,24 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
   const save = (body) => {
     setSaving(true)
     setError(null)
+    seq.current++ // a poll already in flight may predate this save: drop it
     party
       .updateSettings(gameID, body)
       .then((s) => {
+        seq.current++
         const got = expectShape(s, 'object', 'the party settings')
         setSettings(got)
         onSettings?.(got)
-        setPct(String(got.default_sale_percent))
+        showPct(got.default_sale_percent)
       })
       .catch((e) => {
         if (e?.status === 409) {
           setError('Someone else changed the party rules first; showing theirs. Make your change again if you still want it.')
-          setPct(String(settings.default_sale_percent))
+          showPct(settings.default_sale_percent)
           load()
         } else {
           setError(`Not saved: ${errorMessage(e)}`)
-          setPct(String(settings.default_sale_percent))
+          showPct(settings.default_sale_percent)
         }
       })
       .finally(() => setSaving(false))
@@ -68,7 +80,7 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
     const { body, error: bad } = salePercentBody(pct, settings.default_sale_percent)
     if (bad) {
       setError(bad)
-      setPct(String(settings.default_sale_percent))
+      showPct(settings.default_sale_percent)
       return
     }
     if (body) save(body)
