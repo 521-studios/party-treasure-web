@@ -3,11 +3,11 @@ import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { salePercentBody } from '../treasure.js'
 
-// The party's sale rules, inline (no Settings page or link). Players read them; the
+// The party's sale and coin rules, inline (no Settings page or link). Players read them; the
 // GM edits in place and each change saves as it's made: the percent when the field
 // is left or Enter is pressed, where proceeds go on pick. A 409 means another edit
 // landed first, so the server's settings are reloaded over the GM's change.
-export default function PartyRules({ gameID, isGM }) {
+export default function PartyRules({ gameID, isGM, onSettings }) {
   const [settings, setSettings] = useState(null)
   const [pct, setPct] = useState('')
   const [saving, setSaving] = useState(false)
@@ -19,6 +19,7 @@ export default function PartyRules({ gameID, isGM }) {
       .then((s) => {
         const got = expectShape(s, 'object', 'the party settings')
         setSettings(got)
+        onSettings?.(got)
         setPct(String(got.default_sale_percent))
       })
       .catch((e) => setError(`Could not load the sale rules: ${errorMessage(e)}`))
@@ -39,6 +40,7 @@ export default function PartyRules({ gameID, isGM }) {
       .then((s) => {
         const got = expectShape(s, 'object', 'the party settings')
         setSettings(got)
+        onSettings?.(got)
         setPct(String(got.default_sale_percent))
       })
       .catch((e) => {
@@ -64,11 +66,12 @@ export default function PartyRules({ gameID, isGM }) {
   }
 
   const proceedsText = settings.sale_proceeds === 'pool' ? 'the party pool' : "the item's owner"
+  const exact = settings.coin_rule === 'exact'
   if (!isGM) {
     return (
       <p className="party-rules muted">
         Items sell for {settings.default_sale_percent}% of their price (pure treasure at full price); the coins go to{' '}
-        {proceedsText}.
+        {proceedsText}. {exact ? 'Pay in exact change: each coin type on its own.' : 'Coins make change: any coins of enough value pay.'}
       </p>
     )
   }
@@ -105,6 +108,18 @@ export default function PartyRules({ gameID, isGM }) {
         >
           <option value="owner">the item's owner</option>
           <option value="pool">the party pool</option>
+        </select>
+      </label>{' '}
+      <label>
+        · Payments{' '}
+        <select
+          aria-label="coin rule"
+          value={settings.coin_rule || 'fungible'}
+          disabled={saving}
+          onChange={(e) => save({ coin_rule: e.target.value })}
+        >
+          <option value="fungible">make change (any coins of enough value)</option>
+          <option value="exact">need exact change (each coin type on its own)</option>
         </select>
       </label>
       {saving ? <span className="muted"> saving…</span> : null}
