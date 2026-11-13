@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
+import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -202,7 +202,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
                 {showOwner ? ownerName(it.owner, chars) : it.status}
                 {showOwner && it.status === 'sold' ? ' · sold' : ''}
                 {it.for_sale ? ' · for sale' : ''}
-                {isGM && label.isMasked ? ' · masked' : ''}
+                {isGM && isHidden(it) ? ' · masked' : ''}
                 {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
               </span>
             </div>
