@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { salePercentBody } from '../treasure.js'
+import { startPolling, POLL_MS } from '../poll.js'
+import { salePercentBody, polledField } from '../treasure.js'
 
 // The party's sale and coin rules, inline (no Settings page or link). Players read them; the
 // GM edits in place and each change saves as it's made: the percent when the field
@@ -12,22 +13,30 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
   const [pct, setPct] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const shownPct = useRef(null) // the saved percent the field last showed
 
+  // Polled too: the coin rule decides which payments the API accepts, so a GM's
+  // change must reach every open page. A percent the GM is mid-typing is kept.
   const load = () =>
     party
       .getSettings(gameID)
       .then((s) => {
         const got = expectShape(s, 'object', 'the party settings')
+        const next = String(got.default_sale_percent)
         setSettings(got)
         onSettings?.(got)
-        setPct(String(got.default_sale_percent))
+        setPct((p) => polledField(p, shownPct.current, next))
+        shownPct.current = next
       })
-      .catch((e) => setError(`Could not load the sale rules: ${errorMessage(e)}`))
+      // A failed poll keeps the rules on screen; only a first load failing is shown.
+      .catch((e) => shownPct.current === null && setError(`Could not load the party rules: ${errorMessage(e)}`))
 
   useEffect(() => {
     setSettings(null)
     setError(null)
+    shownPct.current = null
     load()
+    return startPolling(load, POLL_MS)
   }, [gameID]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!settings) return error ? <p className="error" role="alert">{error}</p> : null
@@ -45,7 +54,7 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
       })
       .catch((e) => {
         if (e?.status === 409) {
-          setError('Someone else changed the sale rules first; showing theirs. Make your change again if you still want it.')
+          setError('Someone else changed the party rules first; showing theirs. Make your change again if you still want it.')
           setPct(String(settings.default_sale_percent))
           load()
         } else {
@@ -71,7 +80,7 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
     return (
       <p className="party-rules muted">
         Items sell for {settings.default_sale_percent}% of their price (pure treasure at full price); the coins go to{' '}
-        {proceedsText}. {exact ? 'Pay in exact change: each coin type on its own.' : 'Coins make change: any coins of enough value pay.'}
+        {proceedsText}. {exact ? 'Trades need exact change: each coin type on its own.' : 'Trades make change: any coins of enough value pay.'}
       </p>
     )
   }
@@ -111,7 +120,7 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
         </select>
       </label>{' '}
       <label>
-        · Payments{' '}
+        · Trades{' '}
         <select
           aria-label="coin rule"
           value={settings.coin_rule || 'fungible'}
