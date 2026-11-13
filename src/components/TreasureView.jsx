@@ -165,7 +165,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       {groups.mine.length ? (
         <>
           <h2>My items</h2>
-          {list(groups.mine, groups.myChars > 1)}
+          {list(groups.mine, groups.mineShowsOwner)}
         </>
       ) : null}
 
