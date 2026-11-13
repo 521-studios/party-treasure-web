@@ -103,6 +103,10 @@ test('groupItems splits mine (all my characters) / pool / others and drops sold'
   assert.deepEqual(g.others.map((i) => i.id), ['d'])
   // A GM with no character: nothing is "mine".
   assert.equal(groupItems(items, chars, '1').mine.length, 0)
+  // showSold keeps a sold item with the owner who sold it.
+  const s = groupItems([...items, { id: 'g', owner: 'CHARACTER#11', status: 'sold' }], chars, '7', true)
+  assert.deepEqual(s.pool.map((i) => i.id), ['a', 'e', 'f'])
+  assert.deepEqual(s.mine.map((i) => i.id), ['b', 'c', 'g'])
 })
 
 test('groupItems: a missing sub or user_id never matches (no "null" === "null")', () => {
