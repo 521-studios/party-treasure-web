@@ -20,6 +20,7 @@ import {
   signedField,
   moveBody,
   allocationRows,
+  moveSummary,
   isStaleReplay,
   myOwners,
   tradeActions,
@@ -231,6 +232,24 @@ test('allocationRows names the server allocations; an indivisible split is empty
     ],
   )
   assert.deepEqual(allocationRows({ kind: 'split', coins: { cp: 1 } }, chars), [])
+})
+
+test('moveSummary says each move in one line, with the real split amount', () => {
+  const chars = [{ owner: 'CHARACTER#1', name: 'Ezren' }, { owner: 'CHARACTER#2', name: 'Merisiel' }]
+  const sp = (n) => ({ cp: 0, sp: n, gp: 0, pp: 0 }) // the server echoes all four denominations
+  const split = (asked, each) => ({
+    kind: 'split',
+    coins: sp(asked),
+    allocations: [{ owner: POOL, coins: sp(-each * 2) }, { owner: 'CHARACTER#1', coins: sp(each) }, { owner: 'CHARACTER#2', coins: sp(each) }],
+  })
+  assert.equal(moveSummary(split(4, 2), chars), 'Split 4 sp from the pool: 2 sp each to Ezren, Merisiel.')
+  assert.equal(moveSummary(split(5, 2), chars), 'Split 4 sp from the pool: 2 sp each to Ezren, Merisiel. The rest of 5 sp stays in the pool.')
+  const assign = { kind: 'assign', coins: { gp: 2 }, allocations: [{ owner: POOL, coins: { gp: -2 } }, { owner: 'CHARACTER#2', coins: { gp: 2 } }] }
+  assert.equal(moveSummary(assign, chars), 'Gave 2 gp from the pool to Merisiel.')
+  const adjust = { kind: 'adjust', coins: { gp: -1 }, allocations: [{ owner: 'CHARACTER#1', coins: { gp: -1 } }] }
+  assert.equal(moveSummary(adjust, chars), 'Adjusted Ezren by -1 gp.')
+  const poolAdjust = { kind: 'adjust', coins: { sp: 3 }, allocations: [{ owner: POOL, coins: { sp: 3 } }] }
+  assert.equal(moveSummary(poolAdjust, chars), 'Adjusted Party pool by 3 sp.')
 })
 
 test('isStaleReplay spots a replayed earlier move, not the one just sent', () => {

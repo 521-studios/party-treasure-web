@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { POOL, MOVE_DENOMS, moveBody, allocationRows, formatCurrency, isStaleReplay } from '../treasure.js'
+import { POOL, MOVE_DENOMS, moveBody, allocationRows, moveSummary, formatCurrency, isStaleReplay } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const KINDS = [
@@ -151,12 +151,8 @@ function MoveResult({ entry, chars }) {
     )
   }
   return (
-    <ul className="move-result" role="status">
-      {rows.map((r) => (
-        <li key={r.owner}>
-          {r.name}: {formatCurrency(r.coins)}
-        </li>
-      ))}
-    </ul>
+    <p className="move-result" role="status">
+      {moveSummary(entry, chars)}
+    </p>
   )
 }
