@@ -202,6 +202,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
                 {showOwner ? ownerName(it.owner, chars) : it.status}
                 {showOwner && it.status === 'sold' ? ' · sold' : ''}
                 {it.for_sale ? ' · for sale' : ''}
+                {isGM && label.isMasked ? ' · masked' : ''}
                 {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
               </span>
             </div>

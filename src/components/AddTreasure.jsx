@@ -177,6 +177,7 @@ function IntakeLine({ line, disabled, onChange, onRemove }) {
         <option value="normal">sells at the party rate</option>
         <option value="pure_treasure">pure treasure (full price)</option>
       </select>
+      <span className="mask">
       <label>
         <input type="checkbox" checked={line.masked} disabled={disabled} onChange={(e) => onChange({ masked: e.target.checked })} />{' '}
         masked
@@ -202,6 +203,7 @@ function IntakeLine({ line, disabled, onChange, onRemove }) {
           />
         </>
       ) : null}
+      </span>
       <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: null, name: '' })}>
         change
       </button>
