@@ -9,10 +9,12 @@ const render = (item, isGM) =>
   renderToStaticMarkup(<ItemDetail item={item} isGM={isGM} gameID="1" chars={[]} onItemChange={noop} onSold={noop} onRefresh={noop} />)
 
 const customMasked = { ...base, name: 'Rod', masked: true, identified: false, mask_label: 'Strange rod', ref: { json: { name: 'Rod' } } }
+const catalogMasked = { ...base, name: 'Wand', masked: true, identified: false, mask_label: 'Plain stick', ref: { game_id: 'abc' } }
 const refless = { ...base, name: 'Thing', masked: true, identified: false, mask_label: 'Odd thing', ref: {} }
 const plain = { ...base, name: 'Rod', masked: false, ref: { json: { name: 'Rod' } } }
 
-test('GM gets Identify on every masked, unidentified kind (custom and ref-less)', () => {
+test('GM gets Identify on every masked, unidentified kind (catalog, custom, ref-less)', () => {
+  assert.match(render(catalogMasked, true), />Identify</)
   assert.match(render(customMasked, true), />Identify</)
   assert.match(render(refless, true), />Identify</)
   assert.doesNotMatch(render(plain, true), />Identify</)
