@@ -59,11 +59,12 @@ export function ownerOptions(chars, current) {
 
 // Split held items into the viewer's, the pool's, and other characters'. `sub` is
 // the OIDC subject (the lets-roll user id). Sold items are dropped unless showSold,
-// then they stay with the owner who sold them.
+// then they stay with the owner who sold them. mineShowsOwner: My items names each
+// row's owner only when the viewer has more than one character (else it's just them).
 export function groupItems(items, chars, sub, showSold = false) {
   const me = sub == null ? null : String(sub) // never let a missing id match another missing id
   const mine = new Set(chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner))
-  const groups = { mine: [], pool: [], others: [] }
+  const groups = { mine: [], pool: [], others: [], mineShowsOwner: mine.size > 1 }
   for (const it of items || []) {
     if (it.status === 'sold' && !showSold) continue
     const owner = it.owner || POOL

@@ -101,8 +101,11 @@ test('groupItems splits mine (all my characters) / pool / others and drops sold'
   assert.deepEqual(g.mine.map((i) => i.id), ['b', 'c'])
   assert.deepEqual(g.pool.map((i) => i.id), ['a', 'f'])
   assert.deepEqual(g.others.map((i) => i.id), ['d'])
+  assert.equal(g.mineShowsOwner, true) // two characters: My items says which one holds it
+  assert.equal(groupItems(items, chars, '9').mineShowsOwner, false) // one character: rows show status
   // A GM with no character: nothing is "mine".
   assert.equal(groupItems(items, chars, '1').mine.length, 0)
+  assert.equal(groupItems(items, chars, '1').mineShowsOwner, false)
   // showSold keeps a sold item with the owner who sold it.
   const s = groupItems([...items, { id: 'g', owner: 'CHARACTER#11', status: 'sold' }], chars, '7', true)
   assert.deepEqual(s.pool.map((i) => i.id), ['a', 'e', 'f'])
