@@ -7,6 +7,7 @@ import {
   ledgerRows,
   tradesFor,
   formatCurrency,
+  formatBalance,
   characters,
   ownerName,
   groupItems,
@@ -618,4 +619,16 @@ test('ledgerRows: orders by parsed time then id, credits an unallocated sale to 
   assert.deepEqual(rows[2].moves.map((m) => [m.name, m.coins]), [['Party pool', { gp: 2 }]])
   assert.equal(rows[0].label, 'bonus')
   assert.equal(rows[0].note, '')
+})
+
+test('formatBalance: mixed signs show as one value, same-sign as stored', () => {
+  assert.equal(formatBalance({ gp: 18, sp: -10 }), '17 gp')
+  assert.equal(formatBalance({ gp: 11, sp: -10, cp: 3 }), '10 gp 3 cp')
+  assert.equal(formatBalance({ gp: -2, sp: 5 }), '-1 gp -5 sp')
+  assert.equal(formatBalance({ pp: 1, gp: -5 }), '5 gp')
+  assert.equal(formatBalance({ gp: 1, cp: -100 }), '—') // nets to zero
+  assert.equal(formatBalance({ pp: 1, gp: 15 }), '1 pp 15 gp') // same sign: untouched
+  assert.equal(formatBalance({ sp: -5 }), '-5 sp')
+  assert.equal(formatBalance(undefined), '—')
+  assert.equal(formatCurrency({ gp: 18, sp: -10 }), '18 gp -10 sp') // ledger rows: as recorded
 })

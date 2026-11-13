@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { itemLabel, isHidden, formatBalance, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -150,7 +150,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
           {balanceRows(data.balances, chars).map((r) => (
             <tr key={r.owner}>
               <th scope="row">{r.name}</th>
-              <td>{formatCurrency(r.coins)}</td>
+              <td>{formatBalance(r.coins)}</td>
             </tr>
           ))}
         </tbody>
