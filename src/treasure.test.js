@@ -13,6 +13,7 @@ import {
   refSource,
   variantIndex,
   variantNames,
+  patchLine,
   withError,
   onlyOpen,
   cpToCoins,
@@ -370,6 +371,13 @@ test('releaseBody sends the chosen version and requires one when there are sever
   // One version, or the lookup failed (no list): releases as the base, no variant.
   assert.equal(releaseBody({ lines: [cat({ variants: ['Only'] })], coins: noCoins }, 'U').body.items[0].variant, undefined)
   assert.equal(releaseBody({ lines: [cat()], coins: noCoins }, 'U').body.items[0].variant, undefined)
+})
+
+test('patchLine patches the line by id, so a late update survives a removal above it', () => {
+  const lines = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+  const afterRemove = lines.filter((l) => l.id !== 'a') // b is now at index 0
+  assert.deepEqual(patchLine(afterRemove, 'c', { variants: ['X', 'Y'] }), [{ id: 'b' }, { id: 'c', variants: ['X', 'Y'] }])
+  assert.deepEqual(patchLine(afterRemove, 'gone', { variants: [] }), afterRemove)
 })
 
 test('variantNames lists an entry\'s version names, or none', () => {

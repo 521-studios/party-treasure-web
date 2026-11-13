@@ -3,7 +3,7 @@ import { ItemSearch } from '@521studios/pfsrd2-display'
 import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, variantNames } from '../treasure.js'
+import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, variantNames, patchLine } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const blankCoins = () => ({ pp: '', gp: '', sp: '', cp: '' })
@@ -21,8 +21,7 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
 
-  // By id, not index: a line's version list can arrive after a line above it was removed.
-  const setLine = (id, fields) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...fields } : l)))
+  const setLine = (id, fields) => setLines((ls) => patchLine(ls, id, fields))
   const removeLine = (i) => setLines((ls) => ls.filter((_, j) => j !== i))
 
   const submit = (e) => {
@@ -105,7 +104,7 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
   )
 }
 
-function IntakeLine({ line, disabled, onChange, onRemove }) {
+export function IntakeLine({ line, disabled, onChange, onRemove }) {
   const gameId = line.ref?.game_id
   useEffect(() => {
     if (!gameId) return

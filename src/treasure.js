@@ -321,6 +321,12 @@ export function ledgerRows(ledger, items, chars) {
 
 export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
 
+// The intake lines with one line's fields patched, found by id, not index: a line's
+// version list can arrive after a line above it was removed.
+export function patchLine(lines, id, fields) {
+  return lines.map((l) => (l.id === id ? { ...l, ...fields } : l))
+}
+
 // One empty intake line. ref stays null until the GM picks a catalog item or makes
 // it custom ({ json: { name, value_cp } }, encounter-builder's freeform shape).
 export function blankLine() {
