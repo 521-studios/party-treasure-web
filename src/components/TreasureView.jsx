@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
+import { itemLabel, isHidden, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -181,7 +181,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       ) : null}
 
       <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => setTrades({ gameID, list })} />
-      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={trades?.gameID === gameID ? trades.list : null} />
+      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
     </section>
   )
 }

@@ -298,6 +298,9 @@ export const LEDGER_KINDS = {
   trade: 'Trade',
 }
 
+// The Trades panel's latest list if it belongs to this campaign, else null (not loaded).
+export const tradesFor = (state, gameID) => (state?.gameID === gameID ? state.list : null)
+
 const neg = (c) => Object.fromEntries(MOVE_DENOMS.map((d) => [d, -(c?.[d] || 0)]))
 
 export function ledgerRows(ledger, items, chars, trades) {
@@ -332,7 +335,8 @@ export function ledgerRows(ledger, items, chars, trades) {
       if (ev.kind === 'identified') rows.push({ ...row, label: 'Identified' })
       else if (ev.kind === 'assigned' && !ev.note?.startsWith('trade ')) {
         const owner = ev.note === POOL || ev.note?.startsWith('CHARACTER#')
-        rows.push({ ...row, label: 'Moved', who: owner ? `to ${ownerName(ev.note, chars)}` : '', note: owner ? '' : ev.note || '' })
+        // A GM's free-form note can name a masked item; the API doesn't mask history, so drop it here.
+        rows.push({ ...row, label: 'Moved', who: owner ? `to ${ownerName(ev.note, chars)}` : '', note: owner || isHidden(it) ? '' : ev.note || '' })
       }
     })
   }
