@@ -6,14 +6,19 @@ import { fetchGames } from '../api/letsroll.js'
 // encounter builder, party treasure is for players AND GMs — a player views the
 // pool and their own items, a GM additionally manages it. Role (am_gm) is passed
 // through on select so the treasure view can show GM affordances.
-export default function CampaignList({ onSelect, selectedId }) {
+export default function CampaignList({ onSelect, onLoad, selectedId }) {
   const [games, setGames] = useState(null) // null = loading
   const [error, setError] = useState(null)
 
   useEffect(() => {
     let alive = true
     fetchGames()
-      .then((gs) => alive && setGames(expectShape(gs, 'array', 'lets-roll campaigns')))
+      .then((gs) => {
+        if (!alive) return
+        const list = expectShape(gs, 'array', 'lets-roll campaigns')
+        setGames(list)
+        onLoad(list)
+      })
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false

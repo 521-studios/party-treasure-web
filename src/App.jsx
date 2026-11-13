@@ -3,6 +3,7 @@ import { getUser, getAccessToken, login, logout, completeLogin, onUserChange } f
 import { setTokenProvider } from './api/token.js'
 import CampaignList from './components/CampaignList.jsx'
 import TreasureView from './components/TreasureView.jsx'
+import { campaignParam, campaignHref } from './url.js'
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
@@ -10,9 +11,32 @@ setTokenProvider(getAccessToken)
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
-  const [campaign, setCampaign] = useState(null) // the selected game { id, name, am_gm }
+  const [campaignId, setCampaignId] = useState(() => campaignParam(window.location.search))
+  const [games, setGames] = useState(null)
+  const campaign = games?.find((g) => String(g.id) === campaignId) ?? null // { id, name, am_gm }
   const [sub, setSub] = useState(null) // OIDC subject = the lets-roll user id (finds my characters)
   const booted = useRef(false)
+
+  const select = (g) => {
+    const id = String(g.id)
+    if (id !== campaignParam(window.location.search)) window.history.pushState({}, '', campaignHref(id))
+    setCampaignId(id)
+    setError(null)
+  }
+
+  useEffect(() => {
+    const onPop = () => setCampaignId(campaignParam(window.location.search))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  // A link to a campaign you're not in: say so and drop it from the URL.
+  useEffect(() => {
+    if (!games || !campaignId || campaign) return
+    window.history.replaceState({}, '', '/')
+    setCampaignId(null)
+    setError('That campaign link isn’t one of your campaigns.')
+  }, [games, campaignId, campaign])
 
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
@@ -20,8 +44,10 @@ export default function App() {
     ;(async () => {
       try {
         if (window.location.pathname === '/auth/callback') {
-          await completeLogin()
-          window.history.replaceState({}, '', '/') // drop the code from the URL
+          // login() carried the pre-sign-in query through as OIDC state.
+          const back = campaignParam((await completeLogin())?.state)
+          window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
+          setCampaignId(back)
         }
         const user = await getUser()
         setSub(user?.profile?.sub ?? null)
@@ -64,7 +90,7 @@ export default function App() {
 
       {status === 'authed' ? (
         <>
-          <CampaignList onSelect={setCampaign} selectedId={campaign?.id} />
+          <CampaignList onSelect={select} onLoad={setGames} selectedId={campaign?.id} />
           {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} sub={sub} /> : null}
         </>
       ) : null}
