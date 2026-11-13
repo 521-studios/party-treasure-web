@@ -40,6 +40,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setChars([])
     setNames({})
     setNamesFailed(0)
+    setShowSold(soldParam(window.location.search)) // a campaign switch or back/forward set a new URL
     party
       .getTreasure(gameID)
       .then((d) => alive && setData(expectShape(d, 'object', 'the treasure API')))
