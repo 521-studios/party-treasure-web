@@ -619,3 +619,13 @@ test('ledgerRows: orders by parsed time then id, credits an unallocated sale to 
   assert.equal(rows[0].label, 'bonus')
   assert.equal(rows[0].note, '')
 })
+
+test('formatCurrency: mixed signs show as one value, same-sign as stored', () => {
+  assert.equal(formatCurrency({ gp: 18, sp: -10 }), '17 gp')
+  assert.equal(formatCurrency({ gp: 11, sp: -10, cp: 3 }), '10 gp 3 cp')
+  assert.equal(formatCurrency({ gp: -2, sp: 5 }), '-1 gp -5 sp')
+  assert.equal(formatCurrency({ pp: 1, gp: -5 }), '5 gp')
+  assert.equal(formatCurrency({ gp: 1, cp: -100 }), '—') // nets to zero
+  assert.equal(formatCurrency({ pp: 1, gp: 15 }), '1 pp 15 gp') // same sign: untouched
+  assert.equal(formatCurrency({ sp: -5 }), '-5 sp')
+})
