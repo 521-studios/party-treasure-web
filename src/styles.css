@@ -130,6 +130,11 @@ button.campaign.selected {
   margin-top: 0.6rem;
 }
 
+.item-row.sold .name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
 .item-row.masked .name {
   font-style: italic;
   color: var(--muted);

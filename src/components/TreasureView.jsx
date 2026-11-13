@@ -4,6 +4,7 @@ import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
+import { soldParam, withSold } from '../url.js'
 import { itemLabel, formatCurrency, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
@@ -25,6 +26,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [refreshError, setRefreshError] = useState(null)
   const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
   const [namesFailed, setNamesFailed] = useState(0)
+  const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
 
@@ -92,7 +94,11 @@ export default function TreasureView({ gameID, isGM, sub }) {
   if (data === null) return <p className="muted">Loading treasure…</p>
 
   const items = withNames(data.items, names)
-  const groups = groupItems(items, chars, sub)
+  const groups = groupItems(items, chars, sub, showSold)
+  const toggleSold = (on) => {
+    setShowSold(on)
+    window.history.replaceState(window.history.state, '', withSold(window.location.search, on))
+  }
   const toggle = (id) => setOpenID((cur) => (cur === id ? null : id))
   // Show the PATCH result now; the refetch (now the latest) supersedes any older one in flight.
   const onItemChange = (updated) => {
@@ -151,6 +157,10 @@ export default function TreasureView({ gameID, isGM, sub }) {
       {isGM ? <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} /> : null}
       {isGM ? <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
 
+      <label className="filter">
+        <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
+      </label>
+
       {groups.mine.length ? (
         <>
           <h2>My items</h2>
@@ -181,7 +191,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
         const label = itemLabel(it)
         const open = openID === it.id
         return (
-          <li key={it.id} className={label.isMasked ? 'item-row masked' : 'item-row'}>
+          <li key={it.id} className={['item-row', label.isMasked && 'masked', it.status === 'sold' && 'sold'].filter(Boolean).join(' ')}>
             <div className="item-head">
               <button className="link name" aria-expanded={open} onClick={() => onToggle(it.id)}>
                 {label.text}
@@ -189,6 +199,7 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
               {it.qty > 1 ? <span className="muted">×{it.qty}</span> : null}
               <span className="meta">
                 {showOwner ? ownerName(it.owner, chars) : it.status}
+                {showOwner && it.status === 'sold' ? ' · sold' : ''}
                 {it.for_sale ? ' · for sale' : ''}
                 {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
               </span>

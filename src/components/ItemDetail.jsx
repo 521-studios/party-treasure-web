@@ -38,7 +38,7 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
   // Why there's no prefill: still loading, the lookup failed, or no fixed price.
   const priceStatus =
     offerCp != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
-  const sale = isGM ? (
+  const sale = isGM && item.status !== 'sold' ? (
     <SaleControls
       item={item}
       gameID={gameID}
