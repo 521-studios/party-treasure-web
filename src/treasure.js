@@ -27,20 +27,22 @@ export function replaceItem(data, updated) {
 }
 
 // Currency object → "1 pp 12 gp 5 sp" (omit zero denominations). Empty → "—".
-// Coins are stored per denomination and moves never make change, so a balance can
-// mix signs (18 gp, −10 sp). Show such an amount as its copper value in gp/sp/cp
-// (17 gp); a same-sign amount shows as stored.
-const CP_PER = { pp: 1000, gp: 100, sp: 10, cp: 1 }
 export function formatCurrency(coins) {
   if (!coins) return '—'
-  const vals = DENOMS.map((d) => coins[d] || 0)
-  if (vals.some((v) => v > 0) && vals.some((v) => v < 0)) {
-    const total = DENOMS.reduce((sum, d) => sum + (coins[d] || 0) * CP_PER[d], 0)
-    const sign = Math.sign(total)
-    coins = Object.fromEntries(Object.entries(cpToCoins(Math.abs(total))).map(([d, n]) => [d, sign * n]))
-  }
   const parts = DENOMS.filter((d) => coins[d]).map((d) => `${coins[d]} ${d}`)
   return parts.length ? parts.join(' ') : '—'
+}
+
+// A balance cell. Moves never make change, so a stored balance can mix signs
+// (18 gp, −10 sp); show it as its copper value in gp/sp/cp (17 gp). Same-sign
+// balances show as stored. Balances only: ledger rows show what was recorded.
+const CP_PER = { pp: 1000, gp: 100, sp: 10, cp: 1 }
+export function formatBalance(coins) {
+  const vals = DENOMS.map((d) => coins?.[d] || 0)
+  if (!vals.some((v) => v > 0) || !vals.some((v) => v < 0)) return formatCurrency(coins)
+  const total = DENOMS.reduce((sum, d, i) => sum + vals[i] * CP_PER[d], 0)
+  const sign = Math.sign(total)
+  return formatCurrency(Object.fromEntries(Object.entries(cpToCoins(Math.abs(total))).map(([d, n]) => [d, sign * n])))
 }
 
 // lets-roll roster → { owner: "CHARACTER#<id>", name, userId }. Rows without a
