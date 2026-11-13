@@ -121,6 +121,12 @@ export function saleOfferCp(item, entryCp) {
   return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100)
 }
 
+// An entry's version names (stat_block.variants), e.g. Healing Potion's Minor..Major.
+export function variantNames(data) {
+  const v = data?.stat_block?.variants
+  return Array.isArray(v) ? v.map((x) => x?.name).filter(Boolean) : []
+}
+
 // The ItemCard index of an item's chosen variant (the API stores it by name, as
 // EB sends it), or -1 for the base item or a name the entry no longer has.
 export function variantIndex(data, name) {
@@ -315,6 +321,12 @@ export function ledgerRows(ledger, items, chars) {
 
 export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
 
+// The intake lines with one line's fields patched, found by id, not index: a line's
+// version list can arrive after a line above it was removed.
+export function patchLine(lines, id, fields) {
+  return lines.map((l) => (l.id === id ? { ...l, ...fields } : l))
+}
+
 // One empty intake line. ref stays null until the GM picks a catalog item or makes
 // it custom ({ json: { name, value_cp } }, encounter-builder's freeform shape).
 export function blankLine() {
@@ -345,6 +357,11 @@ export function releaseBody({ lines, coins }, clientUlid) {
     const qty = coinField(l.qty)
     if (!qty) return { error: `Item ${n}: quantity must be a whole number, 1 or more.` }
     const it = { ref: l.ref, name, qty, masked: !!l.masked, sale_class: l.sale_class || 'normal' }
+    // An entry with several versions (Healing Potion: Minor..Major) needs one, as in
+    // encounter-builder: the base item has no single price. variants is the loaded list.
+    if (!custom && l.variants?.length > 1 && !l.variant) return { error: `Item ${n}: pick a version.` }
+    // The version's name is the item's name ("Healing Potion (Minor)"), so lists show it.
+    if (!custom && l.variant) Object.assign(it, { variant: l.variant, name: l.variant })
     if (custom) {
       const cp = gpToCp(l.value_gp)
       if (cp === undefined) return { error: `Item ${n}: value must be a number of gp.` }
