@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ItemSearch } from '@521studios/pfsrd2-display'
 import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency } from '../treasure.js'
+import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, variantNames } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const blankCoins = () => ({ pp: '', gp: '', sp: '', cp: '' })
@@ -21,7 +21,8 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
 
-  const setLine = (i, fields) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...fields } : l)))
+  // By id, not index: a line's version list can arrive after a line above it was removed.
+  const setLine = (id, fields) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...fields } : l)))
   const removeLine = (i) => setLines((ls) => ls.filter((_, j) => j !== i))
 
   const submit = (e) => {
@@ -58,7 +59,7 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
     <form className="add-treasure" onSubmit={submit}>
       <h2>Add treasure</h2>
       {lines.map((l, i) => (
-        <IntakeLine key={l.id} line={l} disabled={busy} onChange={(f) => setLine(i, f)} onRemove={() => removeLine(i)} />
+        <IntakeLine key={l.id} line={l} disabled={busy} onChange={(f) => setLine(l.id, f)} onRemove={() => removeLine(i)} />
       ))}
       {lines.length < MAX_RELEASE_ITEMS ? (
         <button type="button" className="link" disabled={busy} onClick={() => setLines((ls) => [...ls, { ...blankLine(), id: ulid() }])}>
@@ -105,6 +106,19 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
 }
 
 function IntakeLine({ line, disabled, onChange, onRemove }) {
+  const gameId = line.ref?.game_id
+  useEffect(() => {
+    if (!gameId) return
+    let alive = true
+    // A failed lookup leaves no picker: the item releases as the base, as before.
+    pfsrd2
+      .entryFull(gameId)
+      .then((e) => alive && onChange({ variants: variantNames(e) }))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [gameId]) // not onChange: it's a fresh closure every render, and only the item matters
   const remove = (
     <button type="button" className="link" disabled={disabled} onClick={onRemove}>
       remove
@@ -119,7 +133,7 @@ function IntakeLine({ line, disabled, onChange, onRemove }) {
             suggestTraits={pfsrd2.suggestItemTraits}
             loadFacets={pfsrd2.loadItemFacets}
             levelFilter
-            onSelect={(it) => onChange({ ref: { game_id: it.game_id }, name: it.name || '' })}
+            onSelect={(it) => onChange({ ref: { game_id: it.game_id }, name: it.name || '', variant: '', variants: null })}
             placeholder="search an item…"
           />
         </div>
@@ -154,7 +168,19 @@ function IntakeLine({ line, disabled, onChange, onRemove }) {
           </label>
         </>
       ) : (
-        <span className="name">{line.name || line.ref.game_id}</span>
+        <>
+          <span className="name">{line.name || line.ref.game_id}</span>
+          {line.variants?.length > 1 ? (
+            <select aria-label="version" value={line.variant} disabled={disabled} onChange={(e) => onChange({ variant: e.target.value })}>
+              <option value="">Pick a version…</option>
+              {line.variants.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </>
       )}
       <label>
         ×
@@ -204,7 +230,7 @@ function IntakeLine({ line, disabled, onChange, onRemove }) {
         </>
       ) : null}
       </span>
-      <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: null, name: '' })}>
+      <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: null, name: '', variant: '', variants: null })}>
         change
       </button>
       {remove}

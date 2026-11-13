@@ -12,6 +12,7 @@ import {
   balanceRows,
   refSource,
   variantIndex,
+  variantNames,
   withError,
   onlyOpen,
   cpToCoins,
@@ -357,6 +358,24 @@ test('releaseBody shapes catalog, custom and masked items plus coins', () => {
       { ref: { json: { name: 'Trophy', value_cp: null } }, name: 'Trophy', qty: 1, masked: false, sale_class: 'normal' },
     ],
   })
+})
+
+test('releaseBody sends the chosen version and requires one when there are several', () => {
+  const potion = (f) => cat({ variants: ['Healing Potion (Minor)', 'Healing Potion (Lesser)'], ...f })
+  const { body } = releaseBody({ lines: [potion({ variant: 'Healing Potion (Minor)' })], coins: noCoins }, 'U')
+  assert.equal(body.items[0].variant, 'Healing Potion (Minor)')
+  assert.equal(body.items[0].name, 'Healing Potion (Minor)') // what the item lists show
+  assert.equal(body.items[0].variants, undefined) // the loaded list stays client-side
+  assert.match(releaseBody({ lines: [cat(), potion()], coins: noCoins }, 'U').error, /Item 2: pick a version/)
+  // One version, or the lookup failed (no list): releases as the base, no variant.
+  assert.equal(releaseBody({ lines: [cat({ variants: ['Only'] })], coins: noCoins }, 'U').body.items[0].variant, undefined)
+  assert.equal(releaseBody({ lines: [cat()], coins: noCoins }, 'U').body.items[0].variant, undefined)
+})
+
+test('variantNames lists an entry\'s version names, or none', () => {
+  assert.deepEqual(variantNames({ stat_block: { variants: [{ name: 'A' }, { name: 'B' }, {}] } }), ['A', 'B'])
+  assert.deepEqual(variantNames({ stat_block: {} }), [])
+  assert.deepEqual(variantNames(null), [])
 })
 
 test('releaseBody allows coins alone and drops mask fields on unmasked items', () => {
