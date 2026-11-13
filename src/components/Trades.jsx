@@ -16,6 +16,7 @@ import {
   onlyOpen,
 } from '../treasure.js'
 import { ulid } from '../ulid.js'
+import { startPolling, POLL_MS } from '../poll.js'
 
 const blank = () => ({ pp: '', gp: '', sp: '', cp: '' })
 const RECENT = 5 // resolved trades shown under the open ones
@@ -45,6 +46,7 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh }) {
 
   useEffect(() => {
     load()
+    return startPolling(load, POLL_MS)
   }, []) // once per mount: the parent keys this panel by gameID
 
   // Any trade change can move items and coins: refetch both lists.
