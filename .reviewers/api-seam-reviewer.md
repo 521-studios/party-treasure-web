@@ -10,14 +10,14 @@ verification: evidence-query — quotes the call site and greps `src/api/` for t
 ### What to check
 
 1. **One seam.** party-treasure and pfsrd2 calls go through `request()` in `src/api/client.js` (or a module built on it, like `src/api/party.js`). Flag a raw `fetch`/`fetchImpl` to `config.apiBase` or `/api/party`/`/api/pfsrd2` outside it.
-2. **Bearer header by origin.** party-treasure and pfsrd2: `X-Access-Token`, never `Authorization` (OAC overwrites `Authorization` with its SigV4 signature). lets-roll (`config.authority`, `src/api/letsroll.js`): `Authorization: Bearer`. Flag either one swapped.
+2. **Bearer header by origin.** party-treasure and pfsrd2: `X-Access-Token`, never `Authorization` (OAC overwrites `Authorization` with its SigV4 signature). lets-roll (`config.letsRollURL`, `src/api/letsroll.js`): `Authorization: Bearer`. Flag either one swapped.
 3. **Body hash.** Any request with a body to the party-treasure/pfsrd2 origin must send `x-amz-content-sha256` = hex SHA-256 of the exact body string sent. Flag a body that is re-serialised after hashing, or a new bodied path that skips `request()`.
 4. **GM gating.** Role comes from the lets-roll game's `am_gm` (passed down as `isGM`). The server is authoritative, so the UI must not offer a write (button, form, action) to a non-GM that the API would 403; and must not hide a player-allowed action behind `isGM`. Quote the control and the endpoint.
 
 ### Do NOT flag
 
 - `fetchImpl`/`tokenProvider` injection parameters (test seams).
-- `src/api/letsroll.js` and `src/auth/oidc.js` using `Authorization: Bearer` or their own `fetch` to `config.authority`.
+- `src/api/letsroll.js` and `src/auth/oidc.js` using `Authorization: Bearer` or their own `fetch` to lets-roll (`config.letsRollURL`) or the issuer (`config.authority`).
 - GET requests without a body hash.
 
 ### Severity

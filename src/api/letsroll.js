@@ -1,6 +1,6 @@
 // Client for lets-roll's /api/v1 (campaigns/membership). Unlike party-treasure-api
 // (fronted by CloudFront OAC, which forces the bearer into X-Access-Token), lets-roll
-// is called CROSS-ORIGIN at its own host (config.authority), so the bearer rides in a
+// is called CROSS-ORIGIN at its own host (config.letsRollURL), so the bearer rides in a
 // normal `Authorization: Bearer` header. lets-roll CORS allows *.521studios.com.
 import { config } from '../config.js'
 import { getToken } from './token.js'
@@ -32,7 +32,7 @@ async function parseBody(res) {
 // Authenticated GET against lets-roll's /api/v1.
 async function letsRollGet(path, { tokenProvider = getToken, fetchImpl = fetch } = {}) {
   const token = await tokenProvider()
-  const res = await fetchImpl(`${config.authority}/api/v1${path}`, {
+  const res = await fetchImpl(`${config.letsRollURL}/api/v1${path}`, {
     headers: { Accept: 'application/json', ...letsRollHeaders(token) },
   })
   if (!res.ok) throw new LetsRollError(res.status, await parseBody(res))
