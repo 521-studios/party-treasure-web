@@ -14,7 +14,7 @@ export default function App() {
   const [campaignId, setCampaignId] = useState(() => campaignParam(window.location.search))
   const [games, setGames] = useState(null)
   const campaign = games?.find((g) => String(g.id) === campaignId) ?? null // { id, name, am_gm }
-  const [sub, setSub] = useState(null) // OIDC subject = the lets-roll user id (finds my characters)
+  const [sub, setSub] = useState(null) // OIDC subject; matched to lets-roll members' user_id to find my characters (cy73.29)
   const booted = useRef(false)
 
   const select = (g) => {
@@ -83,7 +83,7 @@ export default function App() {
         <div className="signin">
           <p>Sign in to view your party’s treasure.</p>
           <button className="campaign" style={{ maxWidth: '12rem' }} onClick={() => login()}>
-            Sign in with lets-roll
+            Sign in
           </button>
         </div>
       ) : null}

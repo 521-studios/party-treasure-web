@@ -29,7 +29,7 @@ page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE_ERROR
 
 try {
   await page.goto(baseURL, { waitUntil: 'domcontentloaded' })
-  const signIn = page.getByRole('button', { name: /sign in with lets-roll/i })
+  const signIn = page.getByRole('button', { name: /^sign in/i })
   await signIn.waitFor({ timeout: 15000 })
   console.log('SPA_BOOTED signin screen rendered')
   await signIn.click()
