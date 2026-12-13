@@ -312,6 +312,7 @@ test('auth-service sign-ups match on principal_id; the user id still matches (cy
   assert.deepEqual(myOwners(roster, '7', false), ['CHARACTER#1'])
   assert.deepEqual(myOwners(roster, '8', false), ['CHARACTER#3'])
   assert.deepEqual(myOwners(roster, '', false), [])
+  assert.deepEqual(myOwners(characters([{ user_id: 0, character_id: 5 }]), '0', false), []) // matches the API
   const items = [{ id: 'x', owner: 'CHARACTER#2', status: 'assigned' }]
   assert.deepEqual(groupItems(items, roster, ulid).mine.map((i) => i.id), ['x'])
   assert.equal(groupItems(items, roster, '01JFOTHER0000000000000000').mine.length, 0)

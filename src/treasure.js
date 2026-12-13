@@ -59,14 +59,15 @@ export function characters(members) {
   return (members || []).filter((m) => m.character_id != null).map((m) => ({
     owner: `CHARACTER#${m.character_id}`,
     name: m.character_name || m.username || `Character ${m.character_id}`,
-    userId: m.user_id == null ? null : String(m.user_id),
+    userId: m.user_id ? String(m.user_id) : null, // 0/null = unowned, as the API's Member.Is
     principalId: m.principal_id || null,
   }))
 }
 
 // Is this character the signed-in user's? The OIDC sub is the auth-service
 // principal (principal_id: a ULID for sign-ups, the user id as text for migrated
-// users) or, from Doorkeeper, the lets-roll user id. A missing sub never matches.
+// users) or, from Doorkeeper, the lets-roll user id. Same rule as the API's
+// letsroll.Member.Is (it enforces; this only shapes the UI). A missing sub never matches.
 const isMine = (c, sub) => sub != null && sub !== '' && (c.principalId === String(sub) || c.userId === String(sub))
 
 // Owner key → display name. Unknown characters (left the game) keep their key.
