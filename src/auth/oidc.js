@@ -1,7 +1,8 @@
-// OIDC Authorization Code + PKCE against lets-roll's Doorkeeper provider.
+// OIDC Authorization Code + PKCE against the configured authority (auth-service
+// on staging, lets-roll's Doorkeeper in prod until its cut-over, cy73.25).
 //
-// lets-roll issues RS256 JWT *access tokens* (access_token_generator '::Oidc')
-// with aud = the client_id, verifiable via the provider's JWKS — that is the
+// The provider issues RS256 JWT *access tokens* with aud = the client_id,
+// verifiable via the provider's JWKS — that is the
 // token the cluster APIs (party-treasure-api) verify. So the bearer we send
 // to the API is `user.access_token`, not the id_token. Access tokens expire in
 // 15 min and refresh tokens are issued, so automaticSilentRenew keeps a working
