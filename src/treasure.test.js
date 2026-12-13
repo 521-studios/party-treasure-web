@@ -85,7 +85,7 @@ const members = [
 const chars = characters(members)
 
 test('characters maps the roster to owner keys, falling back to username', () => {
-  assert.deepEqual(chars[0], { owner: 'CHARACTER#11', name: 'Valeros', userId: '7' })
+  assert.deepEqual(chars[0], { owner: 'CHARACTER#11', name: 'Valeros', userId: '7', principalId: null })
   assert.equal(chars[2].name, 'sam')
 })
 
@@ -297,6 +297,24 @@ test('myOwners: a player acts for their own characters, the GM for everyone', ()
   assert.deepEqual(myOwners(chars, '9', false), [])
   assert.deepEqual(myOwners(chars, null, false), [])
   assert.deepEqual(myOwners(chars, null, true), [POOL, 'CHARACTER#1', 'CHARACTER#2'])
+})
+
+test('auth-service sign-ups match on principal_id; the user id still matches (cy73.29)', () => {
+  const ulid = '01JF0000000000000000000000'
+  const roster = characters([
+    { user_id: 7, principal_id: '7', character_id: 1, character_name: 'Ezren' }, // migrated
+    { user_id: 9, principal_id: ulid, character_id: 2, character_name: 'Seoni' }, // sign-up
+    { user_id: 8, character_id: 3, character_name: 'Merisiel' }, // lets-roll without principal_id
+  ])
+  assert.equal(roster[1].principalId, ulid)
+  assert.deepEqual(myOwners(roster, ulid, false), ['CHARACTER#2'])
+  assert.deepEqual(myOwners(roster, '9', false), ['CHARACTER#2']) // Doorkeeper token (prod)
+  assert.deepEqual(myOwners(roster, '7', false), ['CHARACTER#1'])
+  assert.deepEqual(myOwners(roster, '8', false), ['CHARACTER#3'])
+  assert.deepEqual(myOwners(roster, '', false), [])
+  const items = [{ id: 'x', owner: 'CHARACTER#2', status: 'assigned' }]
+  assert.deepEqual(groupItems(items, roster, ulid).mine.map((i) => i.id), ['x'])
+  assert.equal(groupItems(items, roster, '01JFOTHER0000000000000000').mine.length, 0)
 })
 
 test('tradeActions: the receiver accepts or declines, the offerer cancels, resolved gets none', () => {
