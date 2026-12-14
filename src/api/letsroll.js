@@ -42,8 +42,8 @@ async function letsRollGet(path, { tokenProvider = getToken, fetchImpl = fetch }
 // GET /api/v1/games -> [{ id, name, gm_user_id, am_gm }]
 export const fetchGames = (opts) => letsRollGet('/games', opts)
 
-// GET /api/v1/games/{id}/members -> [{ user_id, username, character_id, character_name }]
+// GET /api/v1/games/{id}/members -> [{ user_id, principal_id, username, character_id, character_name }]
 // The party roster: maps item/balance owners ("CHARACTER#<id>") to names, and to the
-// viewer's own characters (user_id === the OIDC sub).
+// viewer's own characters (principal_id or user_id === the OIDC sub; see isMine in treasure.js).
 export const fetchMembers = (gameID, opts) =>
   letsRollGet(`/games/${encodeURIComponent(gameID)}/members`, opts)

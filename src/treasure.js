@@ -53,15 +53,22 @@ export function formatBalance(coins) {
   return formatCurrency(Object.fromEntries(Object.entries(cpToCoins(Math.abs(total))).map(([d, n]) => [d, sign * n])))
 }
 
-// lets-roll roster → { owner: "CHARACTER#<id>", name, userId }. Rows without a
+// lets-roll roster → { owner: "CHARACTER#<id>", name, userId, principalId }. Rows without a
 // character_id can't own anything, so they're dropped (no "CHARACTER#null").
 export function characters(members) {
   return (members || []).filter((m) => m.character_id != null).map((m) => ({
     owner: `CHARACTER#${m.character_id}`,
     name: m.character_name || m.username || `Character ${m.character_id}`,
-    userId: m.user_id == null ? null : String(m.user_id),
+    userId: m.user_id ? String(m.user_id) : null, // 0/null = unowned, as the API's Member.Is
+    principalId: m.principal_id || null,
   }))
 }
+
+// Is this character the signed-in user's? The OIDC sub is the auth-service
+// principal (principal_id: a ULID for sign-ups, the user id as text for migrated
+// users) or, from Doorkeeper, the lets-roll user id. Same rule as the API's
+// letsroll.Member.Is (it enforces; this only shapes the UI). A missing sub never matches.
+const isMine = (c, sub) => sub != null && sub !== '' && (c.principalId === String(sub) || c.userId === String(sub))
 
 // Owner key → display name. Unknown characters (left the game) keep their key.
 export function ownerName(owner, chars) {
@@ -78,12 +85,11 @@ export function ownerOptions(chars, current) {
 }
 
 // Split held items into the viewer's, the pool's, and other characters'. `sub` is
-// the OIDC subject (the lets-roll user id). Sold items are dropped unless showSold,
+// the OIDC subject (see isMine). Sold items are dropped unless showSold,
 // then they stay with the owner who sold them. mineShowsOwner: My items names each
 // row's owner only when the viewer has more than one character (else it's just them).
 export function groupItems(items, chars, sub, showSold = false) {
-  const me = sub == null ? null : String(sub) // never let a missing id match another missing id
-  const mine = new Set(chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner))
+  const mine = new Set(chars.filter((c) => isMine(c, sub)).map((c) => c.owner))
   const groups = { mine: [], pool: [], others: [], mineShowsOwner: mine.size > 1 }
   for (const it of items || []) {
     if (it.status === 'sold' && !showSold) continue
@@ -253,8 +259,7 @@ export function isStaleReplay(body, entry) {
 // not enforcement: a player acts for their own characters, the GM for everyone.
 export function myOwners(chars, sub, isGM) {
   if (isGM) return [POOL, ...chars.map((c) => c.owner)]
-  const me = sub == null ? null : String(sub)
-  return chars.filter((c) => me !== null && c.userId === me).map((c) => c.owner)
+  return chars.filter((c) => isMine(c, sub)).map((c) => c.owner)
 }
 
 // Which buttons an open trade gets for this viewer: the receiving side accepts or

@@ -14,7 +14,7 @@ export default function App() {
   const [campaignId, setCampaignId] = useState(() => campaignParam(window.location.search))
   const [games, setGames] = useState(null)
   const campaign = games?.find((g) => String(g.id) === campaignId) ?? null // { id, name, am_gm }
-  const [sub, setSub] = useState(null) // OIDC subject; matched to lets-roll members' user_id to find my characters (cy73.29)
+  const [sub, setSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const booted = useRef(false)
 
   const select = (g) => {
