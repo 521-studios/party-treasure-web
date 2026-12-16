@@ -8,7 +8,7 @@
   --border: #333;         /* hairline */
   --border-strong: #555;  /* inputs / interactive edges */
   --fg: #e0e0e0;
-  --muted: #8b8b8b;
+  --muted: #999;          /* EB uses #8b8b8b; that is 4.2:1 on --card, under 4.5 */
   --accent: #f79639;      /* interactive orange */
   --gold: #e8c882;        /* entity-name gold */
   --danger: #e5736b;
@@ -152,6 +152,7 @@ legend {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    gap: 0.4rem;
   }
 }
 
