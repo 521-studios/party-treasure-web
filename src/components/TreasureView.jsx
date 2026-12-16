@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { stackItems, itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { rowFacts, refSource, stackItems, itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -26,6 +26,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const [openID, setOpenID] = useState(null)
   const [refreshError, setRefreshError] = useState(null)
   const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
+  const [entries, setEntries] = useState({}) // game_id → full pfsrd2 entry (null while loading or failed), for row level/price
   const [namesFailed, setNamesFailed] = useState(0)
   const [coinRule, setCoinRule] = useState({ gameID, rule: null }) // from PartyRules' settings
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
@@ -42,6 +43,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setRefreshError(null)
     setChars([])
     setNames({})
+    setEntries({})
     setNamesFailed(0)
     setShowSold(soldParam(window.location.search)) // a campaign switch or back/forward set a new URL
     party
@@ -71,6 +73,22 @@ export default function TreasureView({ gameID, isGM, sub }) {
         setNamesFailed((c) => c + failed.length)
       }
     })
+  }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Each catalog item's full entry, once, for its row's level and price (5ygj). A
+  // failure drops the id so the next poll retries; the detail view reports its own.
+  // ponytail: one request per distinct item at once; cap or batch if parties hold hundreds.
+  useEffect(() => {
+    const ids = [...new Set((data?.items || []).map((it) => refSource(it, isGM)).filter((r) => r.kind === 'fetch').map((r) => r.gameId))].filter((id) => !(id in entries))
+    if (!ids.length) return
+    const g = gameID
+    setEntries((e) => ({ ...e, ...Object.fromEntries(ids.map((id) => [id, null])) }))
+    for (const id of ids) {
+      pfsrd2
+        .entryFull(id)
+        .then((e) => current.current === g && setEntries((m) => ({ ...m, [id]: e })))
+        .catch(() => current.current === g && setEntries(({ [id]: _, ...rest }) => rest))
+    }
   }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Refetch in place (no loading flash) so balances come from the server's ledger;
@@ -118,6 +136,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
   const list = (items, showOwner) => (
     <ItemList
       items={items}
+      entries={entries}
       isGM={isGM}
       gameID={gameID}
       chars={chars}
@@ -208,7 +227,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
 // the lot they show, so an open lot that changes (and leaves its stack) keeps its
 // row and its detail state.
 // ponytail: lot-at-a-time actions; add bulk sell/assign if big stacks get common.
-function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
+function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
       {stackItems(items).map(({ lots, qty }) => {
@@ -222,12 +241,18 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
                 {label.text}
               </button>
               {qty > 1 ? <span className="muted">×{qty}</span> : null}
+              {/* Level and price, then state only when it's unusual. (5ygj) */}
               <span className="meta">
-                {showOwner ? ownerName(it.owner, chars) : it.status}
-                {showOwner && it.status === 'sold' ? ' · sold' : ''}
-                {it.for_sale ? ' · for sale' : ''}
-                {isGM && isHidden(it) ? ' · masked' : ''}
-                {isGM && it.sale_class ? ` · ${it.sale_class}` : ''}
+                {[
+                  showOwner ? ownerName(it.owner, chars) : null,
+                  ...rowFacts(it, isGM, entries),
+                  it.status === 'sold' ? 'sold' : null,
+                  it.for_sale ? 'for sale' : null,
+                  isGM && isHidden(it) ? 'masked' : null,
+                  isGM && it.sale_class === 'pure_treasure' ? 'pure treasure' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
             {open ? (

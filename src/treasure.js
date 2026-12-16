@@ -144,6 +144,22 @@ export function refSource(item, isGM) {
   return { kind: 'none' }
 }
 
+// A row's level and price, as the books list them (5ygj): the released variant's,
+// else the base entry's. entries maps game_id → fetched pfsrd2 entry; a composed
+// price_cp or custom value_cp wins over the catalog price. Nothing for a hidden item.
+export function rowFacts(item, isGM, entries) {
+  const src = refSource(item, isGM)
+  if (src.kind === 'hidden') return []
+  const data = src.kind === 'fetch' ? entries?.[src.gameId] : src.kind === 'json' ? src.data : null
+  const sb = data?.stat_block || data || {}
+  const v = (Array.isArray(sb.variants) ? sb.variants : []).find((x) => x?.name === item.variant)
+  const facts = v || sb // a released variant's own level and price, never mixed with the base's
+  const cp = item.ref?.price_cp ?? (src.kind === 'custom' ? src.data.value_cp : null)
+  const level = facts.level
+  const price = cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text
+  return [level != null ? `Lvl ${level}` : null, price || null].filter(Boolean)
+}
+
 // Copper → gp/sp/cp for display (custom loot stores value_cp). No pp: prices read
 // in gp, like the books.
 export function cpToCoins(cp) {

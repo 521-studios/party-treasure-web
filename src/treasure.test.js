@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  rowFacts,
   stackItems,
   replaceItem,
   itemLabel,
@@ -675,4 +676,17 @@ test('stackItems: identical lots stack with a total; any visible difference spli
   assert.deepEqual(st.map((s) => [s.lots.map((l) => l.id).join(''), s.qty]), [['abf', 5], ['c', 2], ['e', 2]])
   assert.equal(stackItems([d('a'), d('b', { ref: { game_id: 'sword' } })]).length, 2)
   assert.deepEqual(stackItems([]), [])
+})
+
+test('rowFacts: variant level and price, else base; custom value; nothing hidden', () => {
+  const entry = { stat_block: { level: 4, price: null, variants: [{ name: 'Striking (Greater)', level: 12, price: { text: '1,065 gp' } }] } }
+  const it = { ref: { game_id: 'S' }, variant: 'Striking (Greater)' }
+  assert.deepEqual(rowFacts(it, false, { S: entry }), ['Lvl 12', '1,065 gp'])
+  assert.deepEqual(rowFacts({ ref: { game_id: 'S' } }, false, { S: entry }), ['Lvl 4'])
+  assert.deepEqual(rowFacts(it, false, {}), []) // still loading
+  const noPrice = { stat_block: { level: 2, price: { text: '35 gp' }, variants: [{ name: 'V', level: 4 }] } }
+  assert.deepEqual(rowFacts({ ref: { game_id: 'S' }, variant: 'V' }, false, { S: noPrice }), ['Lvl 4']) // not the base's 35 gp
+  assert.deepEqual(rowFacts({ ref: { game_id: 'S', price_cp: 0 } }, false, { S: noPrice }), ['Lvl 2'])
+  assert.deepEqual(rowFacts({ ref: { json: { name: 'Gem', value_cp: 1250 } } }, false, {}), ['12 gp 5 sp'])
+  assert.deepEqual(rowFacts({ ...it, masked: true, identified: false }, false, { S: entry }), [])
 })
