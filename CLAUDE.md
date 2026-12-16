@@ -43,7 +43,8 @@ npm test                     # capped: flock, 2 workers, 2 GB heap; `npm test --
 ```
 
 ## Conventions
-- `npm run build` + `npm test` clean; `terraform fmt`/`validate` clean; shellcheck clean.
+- `npm run build` + `npm test` clean; `tofu fmt`/`validate` clean; shellcheck clean.
 - All work via PR; staging deploys on merge to `main`, production is manual dispatch.
 - Keep pure logic (labels, currency, split math) in testable modules; keep
   components thin.
+- On ares the IaC CLI is `tofu` (OpenTofu, as in CI); `terraform` is not installed, so run `tofu fmt`/`validate`/`plan` in `terraform/`.
