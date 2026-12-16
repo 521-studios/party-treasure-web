@@ -13,6 +13,7 @@ import {
   formatCurrency,
   itemLabel,
   stackItems,
+  pickLines,
   withError,
   onlyOpen,
 } from '../treasure.js'
@@ -156,7 +157,7 @@ function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) 
 function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
   const [from, setFrom] = useState(mine[0])
   const [to, setTo] = useState('')
-  const [itemIds, setItemIds] = useState([])
+  const [counts, setCounts] = useState({}) // stack key → how many of its items to offer (nwfu)
   const [coins, setCoins] = useState(blank)
   const [note, setNote] = useState('')
   const [clientUlid, setClientUlid] = useState(ulid)
@@ -168,20 +169,21 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
   const held = (items || []).filter((it) => it.status !== 'sold' && (it.owner || POOL) === from)
   const pickFrom = (o) => {
     setFrom(o)
-    setItemIds([]) // items belong to the old side
+    setCounts({}) // items belong to the old side
     if (to === o) setTo('')
   }
-  // Offer the first n lots of a stack. (93b2)
-  const pickLots = (lots, n) =>
-    setItemIds((ids) => [...ids.filter((id) => !lots.some((l) => l.id === id)), ...lots.slice(0, n).map((l) => l.id)])
-  const picked = (lots) => lots.filter((l) => itemIds.includes(l.id)).length
+  const stacks = stackItems(held)
+  // A cleared field stays empty (none offered) instead of snapping to 0.
+  const setCount = (st, n) =>
+    setCounts(({ [st.key]: _, ...c }) => (n === '' ? c : { ...c, [st.key]: Math.max(0, Math.min(st.qty, Math.trunc(Number(n)) || 0)) }))
 
   const submit = (e) => {
     e.preventDefault()
-    // Only items the From side still holds: a reload may have dropped a checked one
-    // from the list, and it must not ride along unseen.
-    const visible = itemIds.filter((id) => held.some((it) => it.id === id))
-    const { body, error: bad } = tradeBody({ from, to, itemIds: visible, coins, note }, clientUlid)
+    // Lines from the stacks the From side holds now: a reload that dropped or shrank
+    // a stack can't make an unseen item ride along, and a count over what's left
+    // is capped. Whole items first, then part of one. (nwfu)
+    const lines = stacks.flatMap((st) => pickLines(st.lots, Math.min(st.qty, counts[st.key] || 0)))
+    const { body, error: bad } = tradeBody({ from, to, lines, coins, note }, clientUlid)
     if (bad) {
       setError(bad)
       return
@@ -195,7 +197,7 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
         const replayed = isStaleTrade(body, expectShape(res, 'object', 'the trade offer'))
         setStale(replayed)
         if (!replayed) {
-          setItemIds([])
+          setCounts({})
           setCoins(blank())
           setNote('')
         }
@@ -239,13 +241,14 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
         <fieldset className="among" disabled={busy}>
           <legend>Items</legend>
           <ul className="offer-items">
-            {stackItems(held).map(({ key, lots, qty }) => {
-              const name = `${itemLabel(lots[0]).text}${qty > 1 ? ` ×${qty}` : ''}`
+            {stacks.map((st) => {
+              const name = itemLabel(st.lots[0]).text
+              const n = Math.min(st.qty, counts[st.key] || 0)
               return (
-                <li key={key}>
-                  {lots.length === 1 ? (
+                <li key={st.key}>
+                  {st.qty === 1 ? (
                     <label>
-                      <input type="checkbox" checked={picked(lots) === 1} onChange={(e) => pickLots(lots, e.target.checked ? 1 : 0)} /> {name}
+                      <input type="checkbox" checked={n === 1} onChange={(e) => setCount(st, e.target.checked ? 1 : 0)} /> {name}
                     </label>
                   ) : (
                     <label>
@@ -253,12 +256,13 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
                       <input
                         type="number"
                         min="0"
-                        max={lots.length}
+                        max={st.qty}
                         className="coin"
-                        value={picked(lots)}
-                        onChange={(e) => pickLots(lots, Math.max(0, Math.min(lots.length, Math.trunc(Number(e.target.value)) || 0)))}
+                        value={counts[st.key] ?? ''}
+                        placeholder="0"
+                        onChange={(e) => setCount(st, e.target.value)}
                       />{' '}
-                      of {lots.length} lots
+                      of {st.qty}
                     </label>
                   )}
                 </li>

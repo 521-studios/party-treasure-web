@@ -33,6 +33,7 @@ import {
   myOwners,
   tradeActions,
   tradeBody,
+  pickLines,
   isStaleTrade,
   tradeItemNames,
   blankLine,
@@ -331,23 +332,33 @@ test('tradeActions: the receiver accepts or declines, the offerer cancels, resol
 
 test('tradeBody shapes an offer and refuses what the API would 400', () => {
   assert.deepEqual(
-    tradeBody({ from: 'CHARACTER#1', to: POOL, itemIds: ['I1', 'I1'], coins: { gp: '5', sp: '' }, note: ' gift ' }, 'U1'),
-    { body: { from: 'CHARACTER#1', to: POOL, coins: { gp: 5 }, client_ulid: 'U1', item_ids: ['I1'], note: 'gift' } },
+    tradeBody({ from: 'CHARACTER#1', to: POOL, lines: [{ id: 'I1' }, { id: 'I1' }, { id: 'I2', qty: 3 }], coins: { gp: '5', sp: '' }, note: ' gift ' }, 'U1'),
+    { body: { from: 'CHARACTER#1', to: POOL, coins: { gp: 5 }, client_ulid: 'U1', items: [{ id: 'I1' }, { id: 'I2', qty: 3 }], note: 'gift' } },
   )
-  assert.deepEqual(tradeBody({ from: 'A', to: 'B', itemIds: [], coins: { gp: '2' } }, 'U').body.item_ids, undefined)
+  assert.deepEqual(tradeBody({ from: 'A', to: 'B', lines: [], coins: { gp: '2' } }, 'U').body.items, undefined)
   assert.ok(tradeBody({ from: 'A', to: 'A', coins: { gp: '1' } }, 'U').error)
   assert.ok(tradeBody({ from: '', to: 'B', coins: { gp: '1' } }, 'U').error)
   assert.ok(tradeBody({ from: 'A', to: 'B', coins: { gp: '-1' } }, 'U').error)
-  assert.ok(tradeBody({ from: 'A', to: 'B', itemIds: [], coins: { gp: '0' } }, 'U').error)
+  assert.ok(tradeBody({ from: 'A', to: 'B', lines: [], coins: { gp: '0' } }, 'U').error)
+})
+
+test('pickLines: whole items first, then part of one; never more than asked', () => {
+  const lots = [{ id: 'a', qty: 2 }, { id: 'b', qty: 2 }, { id: 'c', qty: 1 }]
+  assert.deepEqual(pickLines(lots, 5), [{ id: 'a' }, { id: 'b' }, { id: 'c' }])
+  assert.deepEqual(pickLines(lots, 3), [{ id: 'a' }, { id: 'b', qty: 1 }])
+  assert.deepEqual(pickLines(lots, 1), [{ id: 'a', qty: 1 }])
+  assert.deepEqual(pickLines(lots, 0), [])
+  assert.deepEqual(pickLines([{ id: 'x' }], 1), [{ id: 'x' }]) // qty missing = 1
 })
 
 test('isStaleTrade spots a replayed earlier offer', () => {
-  const body = { from: 'A', to: 'B', coins: { gp: 5 }, item_ids: ['I2', 'I1'] }
-  const same = { from: 'A', to: 'B', coins: { cp: 0, sp: 0, gp: 5, pp: 0 }, item_ids: ['I1', 'I2'] }
+  const body = { from: 'A', to: 'B', coins: { gp: 5 }, items: [{ id: 'I2' }, { id: 'I1', qty: 2 }] }
+  const same = { from: 'A', to: 'B', coins: { cp: 0, sp: 0, gp: 5, pp: 0 }, item_ids: ['I1', 'I2'], items: [{ id: 'I1', qty: 2 }, { id: 'I2', qty: 4 }] }
   assert.equal(isStaleTrade(body, same), false)
   assert.equal(isStaleTrade(body, { ...same, to: 'C' }), true)
   assert.equal(isStaleTrade(body, { ...same, coins: { gp: 50 } }), true)
   assert.equal(isStaleTrade(body, { ...same, item_ids: ['I1'] }), true)
+  assert.equal(isStaleTrade(body, { ...same, items: [{ id: 'I1', qty: 3 }, { id: 'I2', qty: 4 }] }), true) // a different part
   assert.equal(isStaleTrade({ ...body, note: 'x' }, same), true)
   assert.equal(isStaleTrade({ from: 'A', to: 'B', coins: { gp: 1 } }, { from: 'A', to: 'B', coins: { gp: 1 } }), false)
 })
@@ -361,6 +372,8 @@ test('tradeItemNames uses the viewer\'s own (already masked) items', () => {
   assert.deepEqual(tradeItemNames({}, items), [])
   const lots = [{ id: 'D1', name: 'Dagger', qty: 2 }, { id: 'D2', name: 'Dagger', qty: 2 }, { id: 'D3', name: 'Dagger' }]
   assert.deepEqual(tradeItemNames({ item_ids: ['D1', 'D2', 'D3', 'I1'] }, [...items, ...lots]), ['Dagger ×5', 'Longsword'])
+  // A line's own qty is what the trade moves, not what the item holds now.
+  assert.deepEqual(tradeItemNames({ item_ids: ['D1', 'D2'], items: [{ id: 'D1', qty: 1 }, { id: 'D2', qty: 2 }] }, lots), ['Dagger ×3'])
 })
 
 const cat = (fields = {}) => ({ ...blankLine(), ref: { game_id: 'Equipment:1' }, name: 'Rope', ...fields })

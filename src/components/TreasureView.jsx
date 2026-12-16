@@ -222,7 +222,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
 }
 
 // One row per stack of look-alike lots (93b2). Opening a stack shows one lot's
-// detail; with several lots, its controls act on that lot. Once it's sold or
+// detail; with several lots, its controls act on that lot's items (the note says
+// how many; the word "lot" stays out of the UI, nwfu). Once it's sold or
 // moved the row closes, and reopening it shows the next lot. Rows are keyed by
 // the lot they show, so an open lot that changes (and leaves its stack) keeps its
 // row and its detail state.
@@ -265,7 +266,7 @@ function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onTo
               <div className="item-detail">
                 {lots.length > 1 ? (
                   <p className="muted">
-                    {lots.length} separate lots; these controls act on one of them (×{it.qty || 1}).
+                    These controls act on {it.qty || 1} of the {qty}.
                   </p>
                 ) : null}
                 <ItemDetail item={it} isGM={isGM} gameID={gameID} chars={chars} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
