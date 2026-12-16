@@ -17,7 +17,7 @@ permissions:
 
 env:
   AWS_REGION: us-east-2
-  TF_VERSION: "1.9.0"
+  TF_VERSION: "1.9.0" # OpenTofu; reads the state Terraform 1.9 wrote (9qgp)
 
 jobs:
   # ── Staging: auto on push to main, or manual dispatch ─────────────────────
@@ -62,22 +62,22 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: party-treasure-web-deploy-staging
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: opentofu/setup-opentofu@v1
         with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
+          tofu_version: ${{ env.TF_VERSION }}
+          tofu_wrapper: false
 
       - name: Terraform init
         working-directory: terraform
         run: |
-          terraform init -input=false \
+          tofu init -input=false \
             -backend-config="bucket=${{ env.TF_STATE_BUCKET }}" \
             -backend-config="key=party-treasure-web/staging/terraform.tfstate"
 
       - name: Terraform apply
         working-directory: terraform
         run: |
-          terraform apply -auto-approve -input=false \
+          tofu apply -auto-approve -input=false \
             -var="env=staging" \
             -var="active_sha=${{ github.sha }}"
 
@@ -134,22 +134,22 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: party-treasure-web-deploy-production
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: opentofu/setup-opentofu@v1
         with:
-          terraform_version: ${{ env.TF_VERSION }}
-          terraform_wrapper: false
+          tofu_version: ${{ env.TF_VERSION }}
+          tofu_wrapper: false
 
       - name: Terraform init
         working-directory: terraform
         run: |
-          terraform init -input=false \
+          tofu init -input=false \
             -backend-config="bucket=${{ env.TF_STATE_BUCKET }}" \
             -backend-config="key=party-treasure-web/production/terraform.tfstate"
 
       - name: Terraform apply
         working-directory: terraform
         run: |
-          terraform apply -auto-approve -input=false \
+          tofu apply -auto-approve -input=false \
             -var="env=production" \
             -var="active_sha=${{ github.sha }}"
 

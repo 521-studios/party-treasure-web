@@ -43,8 +43,8 @@ npm test                     # capped: flock, 2 workers, 2 GB heap; `npm test --
 ```
 
 ## Conventions
-- `npm run build` + `npm test` clean; `terraform fmt`/`validate` clean; shellcheck clean.
+- `npm run build` + `npm test` clean; `tofu fmt`/`validate` clean; shellcheck clean.
 - All work via PR; staging deploys on merge to `main`, production is manual dispatch.
 - Keep pure logic (labels, currency, split math) in testable modules; keep
   components thin.
-- On ares only `tofu` is installed (no `terraform`): use it for local `fmt`/`validate` in `terraform/`. CI and deploy run Terraform 1.9 against the S3 state, so never `plan`/`apply` it locally.
+- IaC CLI is `tofu` (OpenTofu, same as CI); `terraform` isn't installed on ares. Run `tofu fmt`/`validate`/`plan` in `terraform/`.
