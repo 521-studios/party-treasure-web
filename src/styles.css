@@ -319,6 +319,7 @@ input.coin {
 }
 
 .move-coins .coins,
+.offer-form .coins,
 .move-coins .among {
   display: flex;
   flex-wrap: wrap;
@@ -343,6 +344,18 @@ input.coin {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.8rem;
+}
+
+/* The trade picker: one line per stack, quantity on the line. (93b2) */
+.offer-form .among {
+  flex-basis: 100%;
+}
+.offer-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
 }
 
 .offer-form h3,

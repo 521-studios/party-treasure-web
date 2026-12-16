@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  stackItems,
   replaceItem,
   itemLabel,
   ownerOptions,
@@ -357,6 +358,8 @@ test('tradeItemNames uses the viewer\'s own (already masked) items', () => {
   ]
   assert.deepEqual(tradeItemNames({ item_ids: ['I1', 'I2', 'GONE'] }, items), ['Longsword', 'a glowing rod', 'an item'])
   assert.deepEqual(tradeItemNames({}, items), [])
+  const lots = [{ id: 'D1', name: 'Dagger', qty: 2 }, { id: 'D2', name: 'Dagger', qty: 2 }, { id: 'D3', name: 'Dagger' }]
+  assert.deepEqual(tradeItemNames({ item_ids: ['D1', 'D2', 'D3', 'I1'] }, [...items, ...lots]), ['Dagger ×5', 'Longsword'])
 })
 
 const cat = (fields = {}) => ({ ...blankLine(), ref: { game_id: 'Equipment:1' }, name: 'Rope', ...fields })
@@ -664,4 +667,12 @@ test('polledField: a poll updates the field unless the user is mid-edit', () => 
   assert.equal(polledField('', null, '50'), '50') // first load
   assert.equal(polledField('50', '50', '40'), '40') // untouched: take the server's
   assert.equal(polledField('35', '50', '40'), '35') // being edited: keep the typing
+})
+
+test('stackItems: identical lots stack with a total; any visible difference splits', () => {
+  const d = (id, extra = {}) => ({ id, ref: { game_id: 'dagger' }, name: 'Dagger', qty: 2, owner: '', status: 'held', for_sale: false, history: [id], ...extra })
+  const st = stackItems([d('a'), d('b'), d('c', { owner: 'char:1' }), d('e', { masked: true }), d('f', { qty: 1 })])
+  assert.deepEqual(st.map((s) => [s.lots.map((l) => l.id).join(''), s.qty]), [['abf', 5], ['c', 2], ['e', 2]])
+  assert.equal(stackItems([d('a'), d('b', { ref: { game_id: 'sword' } })]).length, 2)
+  assert.deepEqual(stackItems([]), [])
 })
