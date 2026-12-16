@@ -33,7 +33,10 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
         const next = String(got.default_sale_percent)
         setSettings(got)
         onSettings?.(got)
-        setPct((p) => polledField(p, shownPct.current, next))
+        // Read the ref now: the updater runs after the next line has moved it on,
+        // which left the field blank on first load. (7ole)
+        const shown = shownPct.current
+        setPct((p) => polledField(p, shown, next))
         shownPct.current = next
         setError((e) => (e?.startsWith(loadFailed) ? null : e))
       })
@@ -105,29 +108,32 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
   }
   return titled(
     <div className="party-rules">
+      {/* Three labelled fields, not one sentence. (7ole) */}
       <label>
-        New items sell for{' '}
-        <input
-          type="number"
-          min="0"
-          max="100"
-          className="pct"
-          aria-label="default sale percent"
-          value={pct}
-          disabled={saving}
-          onChange={(e) => setPct(e.target.value)}
-          onBlur={commitPct}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              commitPct()
-            }
-          }}
-        />
-        %
-      </label>{' '}
+        Sale price
+        <span>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            className="pct"
+            aria-label="default sale percent"
+            value={pct}
+            disabled={saving}
+            onChange={(e) => setPct(e.target.value)}
+            onBlur={commitPct}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitPct()
+              }
+            }}
+          />{' '}
+          % of price
+        </span>
+      </label>
       <label>
-        and the coins go to{' '}
+        Sale coins go to
         <select
           aria-label="sale proceeds"
           value={settings.sale_proceeds}
@@ -137,17 +143,17 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
           <option value="owner">the item's owner</option>
           <option value="pool">the party pool</option>
         </select>
-      </label>{' '}
+      </label>
       <label>
-        · Trades{' '}
+        Trades
         <select
           aria-label="coin rule"
           value={settings.coin_rule || 'fungible'}
           disabled={saving}
           onChange={(e) => save({ coin_rule: e.target.value })}
         >
-          <option value="fungible">make change (any coins of enough value)</option>
-          <option value="exact">need exact change (each coin type on its own)</option>
+          <option value="fungible">make change</option>
+          <option value="exact">exact change only</option>
         </select>
       </label>
       {saving ? <span className="muted"> saving…</span> : null}
