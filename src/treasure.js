@@ -153,9 +153,10 @@ export function rowFacts(item, isGM, entries) {
   const data = src.kind === 'fetch' ? entries?.[src.gameId] : src.kind === 'json' ? src.data : null
   const sb = data?.stat_block || data || {}
   const v = (Array.isArray(sb.variants) ? sb.variants : []).find((x) => x?.name === item.variant)
-  const level = v?.level ?? sb.level
+  const facts = v || sb // a released variant's own level and price, never mixed with the base's
   const cp = item.ref?.price_cp ?? (src.kind === 'custom' ? src.data.value_cp : null)
-  const price = cp ? formatCurrency(cpToCoins(cp)) : (v?.price || sb.price)?.text
+  const level = facts.level
+  const price = cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text
   return [level != null ? `Lvl ${level}` : null, price || null].filter(Boolean)
 }
 

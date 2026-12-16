@@ -76,7 +76,8 @@ export default function TreasureView({ gameID, isGM, sub }) {
   }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each catalog item's full entry, once, for its row's level and price (5ygj). A
-  // failure just leaves the row without them; the detail view reports its own.
+  // failure drops the id so the next poll retries; the detail view reports its own.
+  // ponytail: one request per distinct item at once; cap or batch if parties hold hundreds.
   useEffect(() => {
     const ids = [...new Set((data?.items || []).map((it) => refSource(it, isGM)).filter((r) => r.kind === 'fetch').map((r) => r.gameId))].filter((id) => !(id in entries))
     if (!ids.length) return
@@ -86,7 +87,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
       pfsrd2
         .entryFull(id)
         .then((e) => current.current === g && setEntries((m) => ({ ...m, [id]: e })))
-        .catch(() => {})
+        .catch(() => current.current === g && setEntries(({ [id]: _, ...rest }) => rest))
     }
   }, [data, isGM]) // eslint-disable-line react-hooks/exhaustive-deps
 
