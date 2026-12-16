@@ -14,8 +14,9 @@ import Trades from './Trades.jsx'
 import History from './History.jsx'
 
 // The party's treasure: balances for the pool and every character
-// (always visible), then my items, the pool's, and everyone else's. Clicking a name
-// opens its detail (ItemCard) in place. Masking is the API's job — a player's
+// (always visible), the GM's Add/Move tools (collapsed), then my items, the pool's,
+// and everyone else's; trades, history and the party rules (set once) last (jy5h).
+// Clicking a name opens its detail (ItemCard) in place. Masking is the API's job — a player's
 // masked-unidentified items arrive with the identity already stripped.
 export default function TreasureView({ gameID, isGM, sub }) {
   const [data, setData] = useState(null) // null = loading
@@ -156,9 +157,22 @@ export default function TreasureView({ gameID, isGM, sub }) {
           ))}
         </tbody>
       </table>
-      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
-      {isGM ? <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} /> : null}
-      {isGM ? <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} /> : null}
+      {isGM ? (
+        <div className="gm-tools">
+          <details>
+            <summary>
+              <h2>Add treasure</h2>
+            </summary>
+            <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} />
+          </details>
+          <details>
+            <summary>
+              <h2>Move coins</h2>
+            </summary>
+            <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
+          </details>
+        </div>
+      ) : null}
 
       <label className="filter">
         <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
@@ -183,6 +197,10 @@ export default function TreasureView({ gameID, isGM, sub }) {
 
       <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
       <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
+      <section className="rules">
+        <h2>Party rules</h2>
+        <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
+      </section>
     </section>
   )
 }

@@ -64,7 +64,6 @@ export default function MoveCoins({ gameID, chars, onRefresh }) {
   const needsChars = kind !== 'adjust' && chars.length === 0
   return (
     <form className="move-coins" onSubmit={submit}>
-      <h2>Move coins</h2>
       <select value={kind} disabled={busy} onChange={(e) => setKind(e.target.value)}>
         {KINDS.map(([k, label]) => (
           <option key={k} value={k}>

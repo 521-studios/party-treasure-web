@@ -384,3 +384,22 @@ input.coin {
 .intake-line .mask input[aria-label='mask label'] {
   width: 10rem;
 }
+
+/* GM tools open on demand, so balances and items lead the page. (jy5h) */
+.gm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+.gm-tools details[open] {
+  flex-basis: 100%;
+}
+.gm-tools summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.gm-tools summary h2 {
+  display: inline;
+  font-size: 1.1rem;
+}

@@ -56,7 +56,6 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
 
   return (
     <form className="add-treasure" onSubmit={submit}>
-      <h2>Add treasure</h2>
       {lines.map((l, i) => (
         <IntakeLine key={l.id} line={l} disabled={busy} onChange={(f) => setLine(l.id, f)} onRemove={() => removeLine(i)} />
       ))}
