@@ -245,7 +245,7 @@ function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onTo
               <span className="meta">
                 {[
                   showOwner ? ownerName(it.owner, chars) : null,
-                  ...rowFacts(it, isGM, entries),
+                  ...rowFacts(it, isGM, entries, qty > 1),
                   it.status === 'sold' ? 'sold' : null,
                   it.for_sale ? 'for sale' : null,
                   isGM && isHidden(it) ? 'masked' : null,

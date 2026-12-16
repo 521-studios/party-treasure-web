@@ -147,7 +147,8 @@ export function refSource(item, isGM) {
 // A row's level and price, as the books list them (5ygj): the released variant's,
 // else the base entry's. entries maps game_id → fetched pfsrd2 entry; a composed
 // price_cp or custom value_cp wins over the catalog price. Nothing for a hidden item.
-export function rowFacts(item, isGM, entries) {
+// each: the row shows a ×N count, so the unit price says so ("2 sp each").
+export function rowFacts(item, isGM, entries, each = false) {
   const src = refSource(item, isGM)
   if (src.kind === 'hidden') return []
   const data = src.kind === 'fetch' ? entries?.[src.gameId] : src.kind === 'json' ? src.data : null
@@ -157,7 +158,7 @@ export function rowFacts(item, isGM, entries) {
   const cp = item.ref?.price_cp ?? (src.kind === 'custom' ? src.data.value_cp : null)
   const level = facts.level
   const price = cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text
-  return [level != null ? `Lvl ${level}` : null, price || null].filter(Boolean)
+  return [level != null ? `Lvl ${level}` : null, price ? (each ? `${price} each` : price) : null].filter(Boolean)
 }
 
 // Copper → gp/sp/cp for display (custom loot stores value_cp). No pp: prices read
