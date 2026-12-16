@@ -177,6 +177,18 @@ button.campaign.selected {
   background: color-mix(in srgb, var(--accent) 14%, var(--card));
 }
 
+/* The picked campaign as the page's title, Switch beside it. (fp8h) */
+.campaign-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+.campaign-picked h2 {
+  margin: 0;
+}
+
 .campaign-list {
   list-style: none;
   padding: 0;

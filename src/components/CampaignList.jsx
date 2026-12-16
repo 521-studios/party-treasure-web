@@ -6,7 +6,10 @@ import { fetchGames } from '../api/letsroll.js'
 // encounter builder, party treasure is for players AND GMs — a player views the
 // pool and their own items, a GM additionally manages it. Role (am_gm) is passed
 // through on select so the treasure view can show GM affordances.
-export default function CampaignList({ onSelect, onLoad, selectedId }) {
+// Once a campaign is picked, the list collapses to its name with a Switch
+// control, so the treasure leads the page (fp8h, as Encounter Builder's
+// CampaignSwitcher). The list stays mounted only to load campaigns once.
+export default function CampaignList({ onSelect, onLoad, onSwitch, selectedId }) {
   const [games, setGames] = useState(null) // null = loading
   const [error, setError] = useState(null)
 
@@ -29,6 +32,21 @@ export default function CampaignList({ onSelect, onLoad, selectedId }) {
   if (games === null) return <p className="muted">Loading campaigns…</p>
   if (games.length === 0) {
     return <p className="empty">You’re not in any campaigns yet. Join or create one in lets-roll.</p>
+  }
+
+  const picked = games.find((g) => g.id === selectedId)
+  if (picked) {
+    return (
+      <div className="campaign-picked">
+        <h2>
+          {picked.name}
+          {picked.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
+        </h2>
+        <button type="button" className="link" onClick={onSwitch} aria-label={`Switch campaign (current: ${picked.name})`}>
+          Switch <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+    )
   }
 
   return (

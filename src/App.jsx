@@ -24,6 +24,15 @@ export default function App() {
     setError(null)
   }
 
+  const switchCampaign = () => {
+    window.history.pushState({}, '', '/')
+    setCampaignId(null)
+  }
+
+  useEffect(() => {
+    document.title = campaign ? `${campaign.name} · Party Treasure` : 'Party Treasure'
+  }, [campaign?.name])
+
   useEffect(() => {
     const onPop = () => setCampaignId(campaignParam(window.location.search))
     window.addEventListener('popstate', onPop)
@@ -66,10 +75,7 @@ export default function App() {
   return (
     <main className="app">
       <header className="app-header">
-        <h1>
-          Party Treasure
-          {campaign?.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
-        </h1>
+        <h1>Party Treasure</h1>
         {status === 'authed' ? (
           <button className="link" onClick={() => logout()}>Sign out</button>
         ) : null}
@@ -90,7 +96,7 @@ export default function App() {
 
       {status === 'authed' ? (
         <>
-          <CampaignList onSelect={select} onLoad={setGames} selectedId={campaign?.id} />
+          <CampaignList onSelect={select} onLoad={setGames} onSwitch={switchCampaign} selectedId={campaign?.id} />
           {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} sub={sub} /> : null}
         </>
       ) : null}
