@@ -203,18 +203,20 @@ export default function TreasureView({ gameID, isGM, sub }) {
 }
 
 // One row per stack of look-alike lots (93b2). Opening a stack shows one lot's
-// detail; with several lots, its controls act on that lot, and the next lot
-// takes its place once it's sold or moved.
+// detail; with several lots, its controls act on that lot. Once it's sold or
+// moved the row closes, and reopening it shows the next lot. Rows are keyed by
+// the lot they show, so an open lot that changes (and leaves its stack) keeps its
+// row and its detail state.
 // ponytail: lot-at-a-time actions; add bulk sell/assign if big stacks get common.
 function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
-      {stackItems(items).map(({ key, lots, qty }) => {
+      {stackItems(items).map(({ lots, qty }) => {
         const it = lots.find((l) => l.id === openID) || lots[0]
         const label = itemLabel(it)
         const open = it.id === openID
         return (
-          <li key={key} className={['item-row', label.isMasked && 'masked', it.status === 'sold' && 'sold'].filter(Boolean).join(' ')}>
+          <li key={it.id} className={['item-row', label.isMasked && 'masked', it.status === 'sold' && 'sold'].filter(Boolean).join(' ')}>
             <div className="item-head">
               <button className="link name" aria-expanded={open} onClick={() => onToggle(it.id)}>
                 {label.text}
