@@ -401,3 +401,9 @@ input.coin {
   display: inline;
   font-size: 1.1rem;
 }
+@media (max-width: 640px), (pointer: coarse) {
+  .gm-tools summary {
+    min-height: 44px;
+    padding: 0.5rem 0;
+  }
+}
