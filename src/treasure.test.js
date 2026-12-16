@@ -684,6 +684,7 @@ test('rowFacts: variant level and price, else base; custom value; nothing hidden
   assert.deepEqual(rowFacts(it, false, { S: entry }), ['Lvl 12', '1,065 gp'])
   assert.deepEqual(rowFacts({ ref: { game_id: 'S' } }, false, { S: entry }), ['Lvl 4'])
   assert.deepEqual(rowFacts(it, false, {}), []) // still loading
+  assert.deepEqual(rowFacts(it, false, { S: entry }, true), ['Lvl 12', '1,065 gp each'])
   const noPrice = { stat_block: { level: 2, price: { text: '35 gp' }, variants: [{ name: 'V', level: 4 }] } }
   assert.deepEqual(rowFacts({ ref: { game_id: 'S' }, variant: 'V' }, false, { S: noPrice }), ['Lvl 4']) // not the base's 35 gp
   assert.deepEqual(rowFacts({ ref: { game_id: 'S', price_cp: 0 } }, false, { S: noPrice }), ['Lvl 2'])

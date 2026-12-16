@@ -245,14 +245,20 @@ function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onTo
               <span className="meta">
                 {[
                   showOwner ? ownerName(it.owner, chars) : null,
-                  ...rowFacts(it, isGM, entries),
+                  ...rowFacts(it, isGM, entries, qty > 1),
                   it.status === 'sold' ? 'sold' : null,
                   it.for_sale ? 'for sale' : null,
                   isGM && isHidden(it) ? 'masked' : null,
                   isGM && it.sale_class === 'pure_treasure' ? 'pure treasure' : null,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  // Each fact stays on one line; a wrap falls only between facts. (#48)
+                  .map((f, i) => (
+                    <span key={i} className="fact">
+                      {i ? ' · ' : ''}
+                      {f}
+                    </span>
+                  ))}
               </span>
             </div>
             {open ? (
