@@ -197,10 +197,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
 
       <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
       <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
-      <section className="rules">
-        <h2>Party rules</h2>
-        <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
-      </section>
+      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
     </section>
   )
 }

@@ -300,7 +300,6 @@ input.coin {
   margin: 1rem 0;
 }
 
-.move-coins h2,
 .move-coins p,
 .move-coins .move-result {
   flex-basis: 100%;
@@ -354,7 +353,6 @@ input.coin {
   align-items: center;
   gap: 0.4rem;
 }
-.add-treasure h2,
 .add-treasure p,
 .party-rules p {
   margin: 0;
