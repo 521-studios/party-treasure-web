@@ -261,6 +261,9 @@ button.campaign.selected {
   color: var(--muted);
 }
 
+.item-row .meta .fact {
+  white-space: nowrap;
+}
 .item-row .meta {
   margin-left: auto;
   font-size: 0.85rem;

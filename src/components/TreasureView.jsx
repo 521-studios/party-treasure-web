@@ -252,7 +252,13 @@ function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onTo
                   isGM && it.sale_class === 'pure_treasure' ? 'pure treasure' : null,
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  // Each fact stays on one line; a wrap falls only between facts. (#48)
+                  .map((f, i) => (
+                    <span key={i} className="fact">
+                      {i ? ' · ' : ''}
+                      {f}
+                    </span>
+                  ))}
               </span>
             </div>
             {open ? (
