@@ -140,9 +140,10 @@ legend {
   padding: 0 0.3rem;
 }
 
-/* Phones: every control is a comfortable touch target. */
+/* Phones: every control is a comfortable touch target. pfsrd2-display's own
+   buttons (BEM `Block__el` classes, e.g. trait-chip x) keep the library's size. */
 @media (max-width: 640px), (pointer: coarse) {
-  button:not(.link),
+  button:not(.link):not([class*='__']),
   input:not([type='checkbox']),
   select {
     min-height: 44px;
