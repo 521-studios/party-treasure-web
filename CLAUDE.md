@@ -47,3 +47,4 @@ npm test                     # capped: flock, 2 workers, 2 GB heap; `npm test --
 - All work via PR; staging deploys on merge to `main`, production is manual dispatch.
 - Keep pure logic (labels, currency, split math) in testable modules; keep
   components thin.
+- On ares only `tofu` is installed (no `terraform`): use it for local `fmt`/`validate` in `terraform/`. CI and deploy run Terraform 1.9 against the S3 state, so never `plan`/`apply` it locally.
