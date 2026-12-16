@@ -59,7 +59,7 @@ CloudFront and ACM are free, but each distribution increases operational overhea
 
 **Note:** It is acceptable to acknowledge a layering violation and defer the fix via a beads ticket — but mark it P1, not P3. Layer violations create deploy-order coupling.
 
-**Do NOT flag:** `aws_s3_bucket.site` and its `_versioning`, `_public_access_block`, `_server_side_encryption_configuration` resources; the backend `region` literal; `terraform` (not `tofu`) in workflows; tags and locals; `scripts/invalidate.sh` looking up the distribution by alias (a read-only lookup, not a remote-state read).
+**Do NOT flag:** `aws_s3_bucket.site` and its `_versioning`, `_public_access_block`, `_server_side_encryption_configuration` resources; the backend `region` literal; the `terraform/` dir, `terraform.tfstate` keys and "Terraform …" step names (the CLI is `tofu`, 9qgp); tags and locals; `scripts/invalidate.sh` looking up the distribution by alias (a read-only lookup, not a remote-state read).
 
 **Severity:** P1 a layer violation (items 2–3); P2 a hardcoded account ID or region outside the backend, or a broken output contract; P3 an orphan output.
 
