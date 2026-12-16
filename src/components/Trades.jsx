@@ -12,6 +12,7 @@ import {
   ownerName,
   formatCurrency,
   itemLabel,
+  stackItems,
   withError,
   onlyOpen,
 } from '../treasure.js'
@@ -170,7 +171,10 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
     setItemIds([]) // items belong to the old side
     if (to === o) setTo('')
   }
-  const toggle = (id) => setItemIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+  // Offer the first n lots of a stack. (93b2)
+  const pickLots = (lots, n) =>
+    setItemIds((ids) => [...ids.filter((id) => !lots.some((l) => l.id === id)), ...lots.slice(0, n).map((l) => l.id)])
+  const picked = (lots) => lots.filter((l) => itemIds.includes(l.id)).length
 
   const submit = (e) => {
     e.preventDefault()
@@ -234,11 +238,33 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
       {held.length ? (
         <fieldset className="among" disabled={busy}>
           <legend>Items</legend>
-          {held.map((it) => (
-            <label key={it.id}>
-              <input type="checkbox" checked={itemIds.includes(it.id)} onChange={() => toggle(it.id)} /> {itemLabel(it).text}
-            </label>
-          ))}
+          <ul className="offer-items">
+            {stackItems(held).map(({ key, lots, qty }) => {
+              const name = `${itemLabel(lots[0]).text}${qty > 1 ? ` ×${qty}` : ''}`
+              return (
+                <li key={key}>
+                  {lots.length === 1 ? (
+                    <label>
+                      <input type="checkbox" checked={picked(lots) === 1} onChange={(e) => pickLots(lots, e.target.checked ? 1 : 0)} /> {name}
+                    </label>
+                  ) : (
+                    <label>
+                      {name}: offer{' '}
+                      <input
+                        type="number"
+                        min="0"
+                        max={lots.length}
+                        className="coin"
+                        value={picked(lots)}
+                        onChange={(e) => pickLots(lots, Math.max(0, Math.min(lots.length, Math.trunc(Number(e.target.value)) || 0)))}
+                      />{' '}
+                      of {lots.length} lots
+                    </label>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </fieldset>
       ) : null}
       <div className="coins">

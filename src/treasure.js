@@ -101,6 +101,21 @@ export function groupItems(items, chars, sub, showSold = false) {
   return groups
 }
 
+// Lots that look the same to this viewer (every field but id, qty and history)
+// as one stack, first-seen order: [{ key, lots, qty }]. A GM's masked item never
+// stacks with an unmasked one, since masked/identified/mask_label are in the key. (93b2)
+export function stackItems(items) {
+  const stacks = new Map()
+  for (const it of items || []) {
+    const { id, qty, history, ...same } = it // eslint-disable-line no-unused-vars
+    const key = JSON.stringify(Object.keys(same).sort().map((k) => [k, same[k]]))
+    const st = stacks.get(key) || stacks.set(key, { key, lots: [], qty: 0 }).get(key)
+    st.lots.push(it)
+    st.qty += it.qty || 1
+  }
+  return [...stacks.values()]
+}
+
 // Balance rows, always shown: the pool first, then every character (zero if no
 // ledger entry yet), then any owner the ledger knows that the roster doesn't.
 export function balanceRows(balances, chars) {
@@ -304,11 +319,15 @@ export function isStaleTrade(body, trade) {
 // A trade's items by display name, from the treasure the viewer already has (so
 // masking is whatever the API applied there). An id the list no longer has
 // (moved or sold since) shows as "an item".
+// Same names merge with their quantities summed: "Dagger ×16", not "Dagger, Dagger, …". (93b2)
 export function tradeItemNames(trade, items) {
-  return (trade.item_ids || []).map((id) => {
+  const counts = new Map()
+  for (const id of trade.item_ids || []) {
     const it = (items || []).find((x) => x.id === id)
-    return it ? itemLabel(it).text : 'an item'
-  })
+    const text = it ? itemLabel(it).text : 'an item'
+    counts.set(text, (counts.get(text) || 0) + (it?.qty || 1))
+  }
+  return [...counts].map(([text, n]) => (n > 1 ? `${text} ×${n}` : text))
 }
 
 // The ledger as history rows, newest first: what happened, to whom, and which

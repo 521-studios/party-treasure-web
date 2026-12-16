@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { stackItems, itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -202,19 +202,26 @@ export default function TreasureView({ gameID, isGM, sub }) {
   )
 }
 
+// One row per stack of look-alike lots (93b2). Opening a stack shows one lot's
+// detail; with several lots, its controls act on that lot. Once it's sold or
+// moved the row closes, and reopening it shows the next lot. Rows are keyed by
+// the lot they show, so an open lot that changes (and leaves its stack) keeps its
+// row and its detail state.
+// ponytail: lot-at-a-time actions; add bulk sell/assign if big stacks get common.
 function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
-      {items.map((it) => {
+      {stackItems(items).map(({ lots, qty }) => {
+        const it = lots.find((l) => l.id === openID) || lots[0]
         const label = itemLabel(it)
-        const open = openID === it.id
+        const open = it.id === openID
         return (
           <li key={it.id} className={['item-row', label.isMasked && 'masked', it.status === 'sold' && 'sold'].filter(Boolean).join(' ')}>
             <div className="item-head">
               <button className="link name" aria-expanded={open} onClick={() => onToggle(it.id)}>
                 {label.text}
               </button>
-              {it.qty > 1 ? <span className="muted">×{it.qty}</span> : null}
+              {qty > 1 ? <span className="muted">×{qty}</span> : null}
               <span className="meta">
                 {showOwner ? ownerName(it.owner, chars) : it.status}
                 {showOwner && it.status === 'sold' ? ' · sold' : ''}
@@ -225,6 +232,11 @@ function ItemList({ items, isGM, gameID, chars, showOwner, openID, onToggle, onI
             </div>
             {open ? (
               <div className="item-detail">
+                {lots.length > 1 ? (
+                  <p className="muted">
+                    {lots.length} separate lots; these controls act on one of them (×{it.qty || 1}).
+                  </p>
+                ) : null}
                 <ItemDetail item={it} isGM={isGM} gameID={gameID} chars={chars} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />
               </div>
             ) : null}
