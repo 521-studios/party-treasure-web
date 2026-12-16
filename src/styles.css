@@ -116,6 +116,10 @@ select {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
 }
+/* Long option text must not push the page wider than a phone. */
+select {
+  max-width: 100%;
+}
 input:focus,
 textarea:focus,
 select:focus {
@@ -339,8 +343,16 @@ input.coin {
 .add-treasure,
 .party-rules {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* items may shrink below their content */
   gap: 0.5rem;
   margin: 1rem 0;
+}
+/* A rule's select wraps under its words on a narrow screen. */
+.party-rules label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 .add-treasure h2,
 .add-treasure p,
