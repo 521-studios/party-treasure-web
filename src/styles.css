@@ -371,6 +371,13 @@ input.coin {
 }
 .intake-line .item-search {
   flex: 1 1 16rem;
+  min-width: 0; /* else the search's content width pushes the row past the form */
+}
+.intake-line .intake-actions {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 /* The masked checkbox, label and DC wrap as one unit, never the DC alone. */
 .intake-line .mask {

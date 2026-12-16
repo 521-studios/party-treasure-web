@@ -125,6 +125,14 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
   if (!line.ref) {
     return (
       <div className="intake-line">
+        {/* Above the search, not beside it: results grow the search box, and the
+            links must stay at the row's top, inside the form, at any width. (8lde) */}
+        <div className="intake-actions">
+          <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: { json: {} }, name: '' })}>
+            custom item
+          </button>
+          {remove}
+        </div>
         <div className="item-search">
           <ItemSearch
             search={pfsrd2.suggestItems}
@@ -135,10 +143,6 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
             placeholder="search an item…"
           />
         </div>
-        <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: { json: {} }, name: '' })}>
-          custom item
-        </button>
-        {remove}
       </div>
     )
   }
