@@ -49,7 +49,14 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
     return startPolling(load, POLL_MS)
   }, [gameID]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!settings) return error ? <p className="error" role="alert">{error}</p> : null
+  // The heading shows only with something under it: nothing while loading. (jy5h)
+  const titled = (body) => (
+    <section className="rules">
+      <h2>Party rules</h2>
+      {body}
+    </section>
+  )
+  if (!settings) return error ? titled(<p className="error" role="alert">{error}</p>) : null
 
   const save = (body) => {
     setSaving(true)
@@ -89,14 +96,14 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
   const proceedsText = settings.sale_proceeds === 'pool' ? 'the party pool' : "the item's owner"
   const exact = settings.coin_rule === 'exact'
   if (!isGM) {
-    return (
+    return titled(
       <p className="party-rules muted">
         Items sell for {settings.default_sale_percent}% of their price (pure treasure at full price); the coins go to{' '}
         {proceedsText}. {exact ? 'Trades need exact change: each coin type on its own.' : 'Trades make change: any coins of enough value pay.'}
       </p>
     )
   }
-  return (
+  return titled(
     <div className="party-rules">
       <label>
         New items sell for{' '}
