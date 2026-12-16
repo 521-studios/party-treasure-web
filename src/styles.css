@@ -1,10 +1,18 @@
+/* House style (u70g): Encounter Builder's dark/orange tokens and control styles,
+   which also match pfsrd2-display's ItemCard and ItemSearch, so no overrides. */
 :root {
-  --fg: #1a1a1a;
-  --muted: #666;
-  --border: #ddd;
-  --bg: #fafafa;
-  --accent: #6b4a9e;
-  --error: #b00020;
+  color-scheme: dark;
+  --bg: #1a1a1a;          /* app ground */
+  --panel: #222;          /* sections */
+  --card: #2a2a2a;        /* raised cards and rows */
+  --border: #333;         /* hairline */
+  --border-strong: #555;  /* inputs / interactive edges */
+  --fg: #e0e0e0;
+  --muted: #8b8b8b;
+  --accent: #f79639;      /* interactive orange */
+  --gold: #e8c882;        /* entity-name gold */
+  --danger: #e5736b;
+  --radius: 6px;
 }
 
 * {
@@ -13,7 +21,7 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, sans-serif;
+  font: 16px/1.5 system-ui, -apple-system, sans-serif;
   color: var(--fg);
   background: var(--bg);
 }
@@ -22,6 +30,11 @@ body {
   max-width: 900px;
   margin: 0 auto;
   padding: 1rem;
+}
+
+h1,
+h2 {
+  color: var(--gold);
 }
 
 .app-header {
@@ -41,37 +54,121 @@ body {
 
 .gm-badge {
   font-size: 0.75rem;
-  font-weight: 600;
-  color: #fff;
+  font-weight: 700;
+  color: #1a1207;
   background: var(--accent);
   border-radius: 999px;
   padding: 0.1rem 0.6rem;
 }
 
+/* ── Controls (Encounter Builder's) ─────────────────────────────────────── */
+
+button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A form's submit is its primary action. */
+form button[type='submit'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1207;
+  font-weight: 600;
+}
+form button[type='submit']:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+button.link,
 .link {
   background: none;
   border: none;
+  padding: 0;
   color: var(--accent);
   cursor: pointer;
   text-decoration: underline;
   font: inherit;
 }
 
+input,
+textarea,
+select {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: middle;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+}
+legend {
+  color: var(--muted);
+  padding: 0 0.3rem;
+}
+
+/* Phones: every control is a comfortable touch target. */
+@media (max-width: 640px), (pointer: coarse) {
+  button:not(.link),
+  input:not([type='checkbox']),
+  select {
+    min-height: 44px;
+  }
+  .link,
+  label:has(> input[type='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* ── Campaigns, balances, items ─────────────────────────────────────────── */
+
 button.campaign {
   display: block;
   width: 100%;
   text-align: left;
   padding: 0.6rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  font: inherit;
+  background: var(--card);
+  border-color: var(--border);
 }
 
 button.campaign.selected {
   border-color: var(--accent);
-  outline: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
 }
 
 .campaign-list {
@@ -84,9 +181,8 @@ button.campaign.selected {
 .balances {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
   margin-bottom: 1rem;
 }
 
@@ -96,8 +192,14 @@ button.campaign.selected {
   text-align: left;
 }
 
+.balances tr + tr th,
+.balances tr + tr td {
+  border-top: 1px solid var(--border);
+}
+
 .balances th {
   font-weight: 600;
+  color: var(--gold);
 }
 
 .item-list {
@@ -109,9 +211,9 @@ button.campaign.selected {
 
 .item-row {
   padding: 0.6rem 0.8rem;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .item-head {
@@ -124,6 +226,7 @@ button.campaign.selected {
   font-weight: 600;
   text-decoration: none;
   text-align: left;
+  color: var(--gold);
 }
 
 .item-detail {
@@ -147,13 +250,15 @@ button.campaign.selected {
 }
 
 .error {
-  color: var(--error);
+  color: var(--danger);
 }
 
 .empty,
 .muted {
   color: var(--muted);
 }
+
+/* ── Forms ──────────────────────────────────────────────────────────────── */
 
 .sale-controls {
   display: flex;
@@ -240,6 +345,11 @@ input.coin {
 .party-rules p {
   margin: 0;
 }
+/* Buttons in the grid size to their label, not the column. */
+.add-treasure > button,
+.add-treasure > .link {
+  justify-self: start;
+}
 .add-treasure .coins,
 .intake-line {
   display: flex;
@@ -259,18 +369,4 @@ input.coin {
 }
 .intake-line .mask input[aria-label='mask label'] {
   width: 10rem;
-}
-/* pfsrd2-display's ItemSearch hard-codes a dark theme; match this light page. */
-.item-search .ItemSearch__input,
-.item-search .ItemSearch__level-input,
-.item-search .ItemSearch__facet-select,
-.item-search .ItemSearch__chip-input,
-.item-search .ItemSearch__chip-options {
-  background: #fff;
-  color: var(--fg);
-  border-color: var(--border);
-}
-.item-search .ItemSearch__result:hover,
-.item-search .ItemSearch__chip-option:hover {
-  background: #eee;
 }
