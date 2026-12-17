@@ -541,3 +541,59 @@ input.coin {
     justify-content: space-between;
   }
 }
+
+/* Parties with no Let's Roll game (32oq): start, join, roster and invite link. */
+.start-party,
+.add-character,
+.invite,
+.join-party {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  margin: 1.25rem 0;
+}
+.start-party h3,
+.add-character h3,
+.invite h3,
+.start-party p,
+.add-character p,
+.invite p {
+  margin: 0;
+}
+.start-party label,
+.add-character label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.start-party label input:not([type='checkbox']),
+.add-character label input:not([type='checkbox']) {
+  max-width: 100%;
+}
+.roster-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.roster-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
+}
+.invite-link {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+.invite-link input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .roster-list button.link {
+    min-height: 44px;
+  }
+}

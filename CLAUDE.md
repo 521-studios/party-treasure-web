@@ -12,10 +12,12 @@ party-treasure-web/
 │   │                   #   (/api/pfsrd2 item lookups), party.js (treasure endpoints),
 │   │                   #   token.js, errors.js
 │   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
-│   ├── components/     # CampaignList, TreasureView, ItemDetail, MoveCoins, Trades,
-│   │                   #   AddTreasure (GM intake, POST /releases), PartyRules (inline settings)
+│   ├── components/     # CampaignList (+ StartParty), TreasureView, ItemDetail, MoveCoins, Trades,
+│   │                   #   AddTreasure (GM intake, POST /releases), PartyRules (inline settings),
+│   │                   #   Roster (stub roster + invite link), JoinParty (invite landing)
 │   ├── treasure.js     # pure helpers (labels, owners/grouping, balances, refSource) — tested
-│   └── App.jsx         # loading → signin → campaign select → TreasureView
+│   ├── parties.js      # stub-party helpers (merge lists, invite fragment, roster shape) — tested
+│   └── App.jsx         # loading → signin → (join) → party select → TreasureView
 ├── terraform/          # SPA S3 bucket (app layer; infra-frontend owns the edge)
 ├── scripts/            # upload-site.sh, invalidate.sh
 └── .github/workflows/  # ci.yml (build+test+tf+shellcheck), deploy.yml (guarded CD)
@@ -26,7 +28,15 @@ Every party-treasure call goes through `src/api/client.js`: bearer in
 `X-Access-Token` (OAC overwrites `Authorization`), and bodied requests set
 `x-amz-content-sha256` (OAC does not hash the body → Function URL 403s without it).
 lets-roll is cross-origin (`Authorization: Bearer`). GM vs player comes from the
-lets-roll game's `am_gm`.
+party's `am_gm`.
+
+## Parties (32oq)
+The list merges lets-roll's `/games` with party-treasure-api's `GET /parties` (stubs:
+parties with no Let's Roll game); either failing still lists the other. A stub's roster
+is `GET /parties/{id}/characters` (its `mine` flag marks the viewer's own), a linked
+party's is lets-roll `/members`; `TreasureView.loadRoster` picks. Invite links are
+`/#join=<token>`: the token stays in the fragment (never sent to a server), is moved to
+sessionStorage (`pt.join`) to survive sign-in, and goes to the API only in bodies.
 
 ## Masking (do not reimplement)
 party-treasure-api strips a masked+unidentified item's identity server-side for

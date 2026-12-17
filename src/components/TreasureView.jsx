@@ -12,15 +12,20 @@ import AddTreasure from './AddTreasure.jsx'
 import PartyRules from './PartyRules.jsx'
 import Trades from './Trades.jsx'
 import History from './History.jsx'
+import Roster from './Roster.jsx'
+import { stubCharacters } from '../parties.js'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), the GM's Add/Move tools (collapsed), then my items, the pool's,
 // and everyone else's; trades, history and the party rules (set once) last (jy5h).
 // Clicking a name opens its detail (ItemCard) in place. Masking is the API's job — a player's
 // masked-unidentified items arrive with the identity already stripped.
-export default function TreasureView({ gameID, isGM, sub }) {
+// A party with no Let's Roll game (stub) keeps its roster in party-treasure-api, with
+// a Roster panel to run it; a lets-roll campaign's comes from lets-roll (32oq).
+export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
+  const [rosterReady, setRosterReady] = useState(false)
   const [error, setError] = useState(null)
   const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
   const [openID, setOpenID] = useState(null)
@@ -42,6 +47,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
     setOpenID(null)
     setRefreshError(null)
     setChars([])
+    setRosterReady(false)
     setNames({})
     setEntries({})
     setNamesFailed(0)
@@ -50,13 +56,26 @@ export default function TreasureView({ gameID, isGM, sub }) {
       .getTreasure(gameID)
       .then((d) => alive && setData(expectShape(d, 'object', 'the treasure API')))
       .catch((e) => alive && setError(errorMessage(e)))
-    fetchMembers(gameID)
-      .then((members) => alive && setChars(characters(expectShape(members, 'array', 'the party roster'))))
-      .catch((e) => alive && setRosterError(errorMessage(e)))
+    loadRoster(gameID, () => alive)
     return () => {
       alive = false
     }
-  }, [gameID])
+  }, [gameID, stub])
+
+  // Also after a stub's roster changes. A late answer for another party is dropped.
+  function loadRoster(g, alive = () => current.current === g) {
+    const got = stub
+      ? party.getCharacters(g).then((list) => stubCharacters(expectShape(list, 'array', 'the party roster')))
+      : fetchMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster')))
+    got
+      .then((cs) => {
+        if (!alive()) return
+        setChars(cs)
+        setRosterError(null)
+        setRosterReady(true)
+      })
+      .catch((e) => alive() && setRosterError(errorMessage(e)))
+  }
 
   // Look up each unnamed catalog item once. Failures are counted and shown; a
   // reload retries them.
@@ -176,8 +195,14 @@ export default function TreasureView({ gameID, isGM, sub }) {
           ))}
         </tbody>
       </table>
+      {stub && !isGM ? (
+        <div className="gm-tools">
+          <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
+        </div>
+      ) : null}
       {isGM ? (
         <div className="gm-tools">
+          {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
           <details>
             <summary>
               <h2>Add treasure</h2>

@@ -1,40 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
-import { fetchGames } from '../api/letsroll.js'
+import { party } from '../api/party.js'
+import { ulid } from '../ulid.js'
 
-// Lists every campaign the signed-in user belongs to. Unlike the GM-only
-// encounter builder, party treasure is for players AND GMs — a player views the
-// pool and their own items, a GM additionally manages it. Role (am_gm) is passed
-// through on select so the treasure view can show GM affordances.
-// Once a campaign is picked, the list collapses to its name with a Switch
-// control, so the treasure leads the page (fp8h, as Encounter Builder's
-// CampaignSwitcher). The list stays mounted only to load campaigns once.
-export default function CampaignList({ onSelect, onLoad, onSwitch, selectedId }) {
-  const [games, setGames] = useState(null) // null = loading
-  const [error, setError] = useState(null)
+// Every party the signed-in user belongs to: lets-roll campaigns and parties with no
+// Let's Roll game (32oq), merged by App. Unlike the GM-only encounter builder,
+// party treasure is for players AND GMs; am_gm rides along so the treasure view
+// can show GM tools. Once a party is picked, the list collapses to its name with a
+// Switch control, so the treasure leads the page (fp8h). `errors` lists the sources
+// that failed: the other's parties still show.
+export default function CampaignList({ parties, errors, onSelect, onSwitch, onCreated, selectedId }) {
+  if (parties === null) return <p className="muted">Loading parties…</p>
 
-  useEffect(() => {
-    let alive = true
-    fetchGames()
-      .then((gs) => {
-        if (!alive) return
-        const list = expectShape(gs, 'array', 'lets-roll campaigns')
-        setGames(list)
-        onLoad(list)
-      })
-      .catch((e) => alive && setError(errorMessage(e)))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  if (error) return <p className="error" role="alert">Could not load campaigns: {error}</p>
-  if (games === null) return <p className="muted">Loading campaigns…</p>
-  if (games.length === 0) {
-    return <p className="empty">You’re not in any campaigns yet. Join or create one in lets-roll.</p>
-  }
-
-  const picked = games.find((g) => g.id === selectedId)
+  const picked = parties.find((g) => g.id === selectedId)
   if (picked) {
     return (
       <div className="campaign-picked">
@@ -42,7 +20,7 @@ export default function CampaignList({ onSelect, onLoad, onSwitch, selectedId })
           {picked.name}
           {picked.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
         </h2>
-        <button type="button" className="link" onClick={onSwitch} aria-label={`Switch campaign (current: ${picked.name})`}>
+        <button type="button" className="link" onClick={onSwitch} aria-label={`Switch party (current: ${picked.name})`}>
           Switch <span aria-hidden="true">▾</span>
         </button>
       </div>
@@ -51,21 +29,68 @@ export default function CampaignList({ onSelect, onLoad, onSwitch, selectedId })
 
   return (
     <section className="campaigns">
-      <h2>Your campaigns</h2>
-      <ul className="campaign-list">
-        {games.map((g) => (
-          <li key={g.id}>
-            <button
-              className={g.id === selectedId ? 'campaign selected' : 'campaign'}
-              onClick={() => onSelect(g)}
-              aria-pressed={g.id === selectedId}
-            >
-              {g.name}
-              {g.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {errors.length ? <p className="error" role="alert">Could not load {errors.join('; ')}.</p> : null}
+      <h2>Your parties</h2>
+      {parties.length === 0 ? (
+        <p className="empty">
+          You’re not in any parties yet. Start one below, or open the invite link your GM sent you. Let’s Roll
+          campaigns you play in show up here too.
+        </p>
+      ) : (
+        <ul className="campaign-list">
+          {parties.map((g) => (
+            <li key={g.id}>
+              <button className="campaign" onClick={() => onSelect(g)}>
+                {g.name}
+                {g.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <StartParty onCreated={onCreated} />
     </section>
+  )
+}
+
+// Start a party with no Let's Roll game; the caller is its GM. One client_ulid per
+// attempt, kept after a failure so a retry whose first try landed returns that party
+// instead of making a second. Create then open: onCreated opens it.
+export function StartParty({ onCreated }) {
+  const [name, setName] = useState('')
+  const [clientUlid, setClientUlid] = useState(ulid)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  const submit = (e) => {
+    e.preventDefault()
+    const n = name.trim()
+    if (!n) return setError('Give the party a name.')
+    setBusy(true)
+    setError(null)
+    party
+      .createParty({ name: n, client_ulid: clientUlid })
+      .then((p) => {
+        const made = expectShape(p, 'object', 'the new party')
+        setName('')
+        setClientUlid(ulid())
+        onCreated(made)
+      })
+      .catch((err) => setError(errorMessage(err)))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <form className="start-party" onSubmit={submit}>
+      <h3>Start a party</h3>
+      <p className="muted">For a group that doesn’t use Let’s Roll. You’ll be its GM and can invite your players.</p>
+      <label>
+        Party name <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} disabled={busy} />
+      </label>
+      <button type="submit" disabled={busy}>
+        {busy ? 'Starting…' : 'Start party'}
+      </button>
+      {error ? <p className="error" role="alert">{error}</p> : null}
+    </form>
   )
 }

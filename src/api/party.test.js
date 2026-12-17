@@ -86,3 +86,19 @@ test('release and settings calls hit their paths with the right methods', async 
   )
   assert.ok(calls[2].opts.headers['x-amz-content-sha256'])
 })
+
+test('the invite token travels in the body, never the URL', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 200, text: async () => '{}' }
+  }
+  const o = { tokenProvider: async () => 't', fetchImpl }
+  await party.lookupInvite('SECRET', o)
+  await party.claimInvite({ token: 'SECRET', character_id: 'c1' }, o)
+  assert.deepEqual(calls.map((c) => [c.opts.method, c.url.replace(/^.*\/api\/party/, '')]), [['POST', '/invites/lookup'], ['POST', '/invites/claim']])
+  for (const c of calls) {
+    assert.doesNotMatch(c.url, /SECRET/)
+    assert.match(c.opts.body, /"token":"SECRET"/)
+  }
+})
