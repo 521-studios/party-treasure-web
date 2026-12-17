@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink } from './parties.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink, players, waitingWarning, createdGame, capitalised } from './parties.js'
 import { groupItems, ledgerRows } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
@@ -110,6 +110,26 @@ test('a failed link names open trades; only a server or network failure gets the
   assert.equal(linkError({ status: 409, body: {} }, 'that game already has a Party Treasure party'), 'that game already has a Party Treasure party')
   assert.equal(linkError({ status: 400 }, 'bad map'), 'bad map')
   assert.equal(linkError({ status: 403 }, 'not GM'), 'not GM')
+  assert.equal(linkError({ status: 502 }, 'could not reach Let’s Roll', 'Create game'), 'could not reach Let’s Roll. Click Create game again to finish.')
+  assert.equal(linkError(new TypeError('Failed to fetch'), 'Failed to fetch.', 'Create game'), 'Failed to fetch. Click Create game again to finish.')
+})
+
+test('players are the characters someone else claimed', () => {
+  const chars = [{ name: 'Mine', claimed: true, mine: true }, { name: 'Val', claimed: true }, { name: 'Open' }, { name: 'Hench', npc: true }]
+  assert.deepEqual(players(chars), ['Val'])
+})
+
+test('the Create game warning names one player, or lists several, or is empty', () => {
+  assert.equal(waitingWarning(['Val']), 'Val’s player won’t see this party until they open the game in Let’s Roll and click Join game.')
+  assert.equal(waitingWarning(['Val', 'Kyra']), 'The players of Val, Kyra won’t see this party until they open the game in Let’s Roll and click Join game.')
+  assert.equal(waitingWarning([]), '')
+})
+
+test('a Create game answer opens its Let’s Roll game, and one without a game is an error', () => {
+  assert.deepEqual(createdGame({ id: 'S1', name: 'Crew', am_gm: true, lets_roll_game_id: '71' }), { id: '71', name: 'Crew', am_gm: true })
+  assert.throws(() => createdGame({ id: 'S1', name: 'Crew' }), /no Let’s Roll game/)
+  assert.equal(capitalised('could not reach'), 'Could not reach')
+  assert.equal(capitalised(''), '')
 })
 
 test('after linking, the stub leaves the list and the game is there once', () => {

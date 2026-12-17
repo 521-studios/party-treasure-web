@@ -90,4 +90,7 @@ export const party = {
   getAdoption: (gameID, game, opts) =>
     request('GET', `/api/party/parties/${gameID}/adoption?game_id=${encodeURIComponent(game)}`, opts),
   adopt: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/adopt`, { body, ...opts }),
+  // Create a Let's Roll game from this stub (32oq.5): one character per character,
+  // then linked as adopt links. → the party, with lets_roll_game_id. A re-POST finishes.
+  createGame: (gameID, opts) => request('POST', `/api/party/parties/${gameID}/lets-roll-game`, opts),
 }

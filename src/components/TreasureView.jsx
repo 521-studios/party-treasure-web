@@ -225,7 +225,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
             </summary>
             <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
           </details>
-          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} onLinked={onLinked} /> : null}
+          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
         </div>
       ) : null}
 

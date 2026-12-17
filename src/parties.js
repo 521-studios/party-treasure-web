@@ -77,11 +77,29 @@ export const notAdopted = (e) => (e?.status === 409 ? null : Promise.reject(e))
 // What a failed link says. Open trades block it; a server or network failure may
 // have stopped part-way, and linking again finishes it. Other refusals (and the
 // API's retryable 409s) say so themselves.
-export function linkError(e, message) {
+export function linkError(e, message, button = 'Link') {
   const open = e?.body?.open_trades
   if (open?.length) return `Finish the ${open.length === 1 ? 'open trade' : `${open.length} open trades`} first (accept, decline or cancel).`
-  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click Link again to finish.` : message
+  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click ${button} again to finish.` : message
 }
+
+// The stub's players: characters claimed by someone other than the GM viewing.
+export const players = (chars) => (chars || []).filter((c) => c.claimed && !c.mine).map((c) => c.name)
+
+// The Create game warning for those players, or '' when there are none.
+export function waitingWarning(names) {
+  if (!names?.length) return ''
+  const who = names.length === 1 ? `${names[0]}’s player` : `The players of ${names.join(', ')}`
+  return `${who} won’t see this party until they open the game in Let’s Roll and click Join game.`
+}
+
+// The game a Create game answer opened, for onLinked; throws when the answer names none.
+export function createdGame(p) {
+  if (!p?.lets_roll_game_id) throw new Error('The answer named no Let’s Roll game. Reload to see the party.')
+  return { id: p.lets_roll_game_id, name: p.name, am_gm: true }
+}
+
+export const capitalised = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
 
 // The party list once a stub is linked: the stub goes, the game stays (or is added).
 export function afterLink(list, stubID, game) {
