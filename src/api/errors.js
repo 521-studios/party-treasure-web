@@ -2,7 +2,10 @@
 // body, e.g. { error: "only the GM can release treasure" }) over the generic
 // "request failed: 400" message. Falls back for non-API errors.
 export function errorMessage(e) {
-  if (e && e.body && typeof e.body === 'object' && e.body.error) return e.body.error
+  // Auth 401/403s (public-api.md §2) put an RFC 6750 code in error and the text in error_description.
+  if (e && e.body && typeof e.body === 'object' && (e.body.error_description || e.body.error)) {
+    return e.body.error_description || e.body.error
+  }
   return (e && e.message) || String(e)
 }
 
