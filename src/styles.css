@@ -314,8 +314,13 @@ button.campaign.selected {
   white-space: nowrap;
 }
 
+/* gp holds five digits (high-level prices); sp/cp carry one digit from a price. */
 .sell-form .sell-price input.coin {
-  width: 4em;
+  width: 3.5em;
+}
+
+.sell-form .sell-price label:first-of-type input.coin {
+  width: 6em;
 }
 
 input.pct,
