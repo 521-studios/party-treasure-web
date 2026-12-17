@@ -43,3 +43,8 @@ test('expectRelease passes { items, ledger } and rejects anything else', () => {
     assert.throws(() => expectRelease(bad), /empty or malformed response from the release/, JSON.stringify(bad))
   }
 })
+
+test('errorMessage shows the auth error description, not the RFC 6750 code (zf78)', () => {
+  assert.equal(errorMessage(new ApiError(401, { error: 'invalid_token', error_description: 'invalid token' })), 'invalid token')
+  assert.equal(errorMessage(new ApiError(403, { error: 'not the GM' })), 'not the GM')
+})
