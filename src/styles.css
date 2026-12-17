@@ -611,7 +611,18 @@ input.coin {
   min-width: 0;
 }
 @media (max-width: 640px), (pointer: coarse) {
-  .roster-list button.link {
+  .roster-list button.link,
+  .add-treasure button.link {
     min-height: 44px;
   }
+  /* The intake links: 44px targets, with remove (it deletes the row) set apart. (pwgh) */
+  .add-treasure button.link {
+    padding: 0 0.75rem;
+  }
+  .intake-line .intake-actions {
+    gap: 1.5rem;
+  }
+}
+.finish-link {
+  margin: 0.75rem 0 1rem;
 }

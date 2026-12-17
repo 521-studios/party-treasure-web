@@ -122,6 +122,7 @@ test('each party, roster and invite call hits its method and path', async () => 
   await party.getAdoption('g1', '7&x', o)
   await party.adopt('g1', { game_id: '7', map: { a: '2' } }, o)
   await party.createGame('g1', o)
+  await party.getParty('g1', o)
   assert.deepEqual(calls, [
     ['GET', '/parties', null],
     ['POST', '/parties', '{"name":"P","client_ulid":"u"}'],
@@ -135,5 +136,6 @@ test('each party, roster and invite call hits its method and path', async () => 
     ['GET', '/parties/g1/adoption?game_id=7%26x', null],
     ['POST', '/parties/g1/adopt', '{"game_id":"7","map":{"a":"2"}}'],
     ['POST', '/parties/g1/lets-roll-game', null],
+    ['GET', '/parties/g1', null],
   ])
 })

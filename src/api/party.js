@@ -3,6 +3,8 @@
 import { request } from './client.js'
 
 export const party = {
+  // { id, name, am_gm, lets_roll_game_id?, relinking? }: relinking = a link whose move didn't finish.
+  getParty: (gameID, opts) => request('GET', `/api/party/parties/${gameID}`, opts),
   // GET -> { items: Item[], ledger: LedgerEntry[], balances: { POOL: Currency, <playerId>: Currency } }
   // A non-GM viewer's masked+unidentified items arrive with identity stripped
   // (mask_label only) — the API does the masking; the UI just renders what it gets.

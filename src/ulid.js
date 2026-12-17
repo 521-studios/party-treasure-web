@@ -1,7 +1,7 @@
 // A ULID: 48-bit ms timestamp + 80 random bits, Crockford base32, 26 chars. Same
 // shape as party-treasure-api's internal/ulid. A client_ulid becomes the ledger
-// entry's id, and the ledger lists in id order, so it must sort by time (a UUID
-// would scramble the history).
+// entry's id, which ties break on, so it should sort by time (a UUID
+// would scramble entries made in the same instant).
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 export function ulid(now = Date.now()) {

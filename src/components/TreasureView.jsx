@@ -14,6 +14,7 @@ import Trades from './Trades.jsx'
 import History from './History.jsx'
 import Roster from './Roster.jsx'
 import LinkGame from './LinkGame.jsx'
+import FinishLink from './FinishLink.jsx'
 import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
 // The party's treasure: balances for the pool and every character
@@ -38,6 +39,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
   const [namesFailed, setNamesFailed] = useState(0)
   const [coinRule, setCoinRule] = useState({ gameID, rule: null }) // from PartyRules' settings
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
+  const [frozen, setFrozen] = useState(false) // an unfinished link: writes would only 409 (FinishLink)
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
@@ -52,6 +54,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
     setChars([])
     setFormer([])
     setRosterReady(false)
+    setFrozen(false)
     setNames({})
     setEntries({})
     setNamesFailed(0)
@@ -210,21 +213,26 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
           <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
         </div>
       ) : null}
+      {isGM && !stub ? <FinishLink key={`finish-${gameID}`} gameID={gameID} onFinished={onRefresh} onFrozen={setFrozen} /> : null}
       {isGM ? (
         <div className="gm-tools">
           {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
-          <details>
-            <summary>
-              <h2>Add treasure</h2>
-            </summary>
-            <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} />
-          </details>
-          <details>
-            <summary>
-              <h2>Move coins</h2>
-            </summary>
-            <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
-          </details>
+          {frozen ? null : (
+            <>
+            <details>
+              <summary>
+                <h2>Add treasure</h2>
+              </summary>
+              <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} />
+            </details>
+            <details>
+              <summary>
+                <h2>Move coins</h2>
+              </summary>
+              <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
+            </details>
+            </>
+          )}
           {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
         </div>
       ) : null}
