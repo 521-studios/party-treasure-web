@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { characterStatus, defaultMap, mapProblem } from '../parties.js'
+import { characterStatus, defaultMap, mapProblem, linkError } from '../parties.js'
 
 // A stub's GM links the party to a Let's Roll game they run (32oq.3), one-way: pick
 // the game, check which character becomes which (or stays here as their NPC), see
@@ -40,8 +40,7 @@ export default function LinkGame({ gameID, games, onLinked }) {
       .adopt(gameID, { game_id: game, map })
       .then(() => onLinked({ id: game, name: proposal.game?.name, am_gm: true }))
       .catch((e) => {
-        const open = e?.body?.open_trades
-        setError(open?.length ? `Finish the ${open.length === 1 ? 'open trade' : `${open.length} open trades`} first (accept, decline or cancel).` : errorMessage(e))
+        setError(linkError(e, errorMessage(e)))
         setBusy(false)
       })
   }

@@ -14,7 +14,7 @@ import Trades from './Trades.jsx'
 import History from './History.jsx'
 import Roster from './Roster.jsx'
 import LinkGame from './LinkGame.jsx'
-import { stubCharacters, adoptedRows } from '../parties.js'
+import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), the GM's Add/Move tools (collapsed), then my items, the pool's,
@@ -74,11 +74,8 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
       ? party.getCharacters(g).then((list) => ({ cs: stubCharacters(expectShape(list, 'array', 'the party roster')), old: [] }))
       : Promise.all([
           fetchMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster'))),
-          party.getCharacters(g).catch((e) => (e?.status === 409 ? [] : Promise.reject(e))),
-        ]).then(([cs, own]) => {
-          const { npcs, former: old } = adoptedRows(expectShape(own, 'array', 'the party’s own characters'))
-          return { cs: [...cs, ...npcs], old }
-        })
+          party.getCharacters(g).then((own) => expectShape(own, 'array', 'the party’s own characters'), notAdopted),
+        ]).then(([cs, own]) => gameRoster(cs, own))
     got
       .then(({ cs, old }) => {
         if (!alive()) return

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem } from './parties.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink } from './parties.js'
 import { groupItems, ledgerRows } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
@@ -60,7 +60,7 @@ test('keepOpened keeps a party opened before the list arrived, without duplicati
 
 test('an adopted party keeps its NPCs as owners and its linked characters only as names', () => {
   const { npcs, former } = adoptedRows([
-    { id: 'hero', owner: 'CHARACTER#hero', name: 'Hero', linked_to: '106' },
+    { id: 'hero', owner: 'CHARACTER#hero', name: 'Hero', linked_to: '106', npc: true },
     { id: 'hn', owner: 'CHARACTER#hn', name: 'Hench', npc: true },
     { id: 'val', owner: 'CHARACTER#val', name: 'Valeros', npc: true },
   ])
@@ -89,4 +89,37 @@ test('history names a relink by the old and new characters', () => {
   assert.deepEqual(item.items, ['Sword'])
   assert.equal(coins.label, 'Linked to Let’s Roll')
   assert.deepEqual(coins.moves.map((m) => m.name), ['Hero', 'Seelah'])
+})
+
+test('a game’s roster adds an adopted party’s NPCs; a never-adopted game (409) adds nothing', async () => {
+  const members = [{ owner: 'CHARACTER#1', name: 'Seelah' }]
+  const own = [{ id: 'hn', owner: 'CHARACTER#hn', name: 'Hench', npc: true }, { id: 'hero', owner: 'CHARACTER#hero', name: 'Hero', linked_to: '1' }]
+  const { cs, old } = gameRoster(members, own)
+  assert.deepEqual(cs.map((c) => c.name), ['Seelah', 'Hench'])
+  assert.deepEqual(old.map((c) => c.name), ['Hero'])
+  assert.deepEqual(gameRoster(members, null), { cs: members, old: [] })
+  assert.equal(notAdopted({ status: 409 }), null)
+  await assert.rejects(notAdopted({ status: 500 }), (e) => e.status === 500)
+})
+
+test('a failed link names open trades, and says a retry finishes anything that may be part-done', () => {
+  assert.equal(linkError({ status: 409, body: { open_trades: ['T1'] } }, 'x'), 'Finish the open trade first (accept, decline or cancel).')
+  assert.equal(linkError({ status: 409, body: { open_trades: ['T1', 'T2'] } }, 'x'), 'Finish the 2 open trades first (accept, decline or cancel).')
+  assert.equal(linkError({ status: 500 }, 'could not move everything'), 'could not move everything Click Link again to finish.')
+  assert.equal(linkError({ status: 409, body: {} }, 'changed'), 'changed Click Link again to finish.')
+  assert.equal(linkError(new TypeError('Failed to fetch'), 'Failed to fetch'), 'Failed to fetch Click Link again to finish.')
+  assert.equal(linkError({ status: 400 }, 'bad map'), 'bad map')
+  assert.equal(linkError({ status: 403 }, 'not GM'), 'not GM')
+})
+
+test('after linking, the stub leaves the list and the game is there once', () => {
+  const list = [{ id: 'S1', stub: true }, { id: '2', name: 'G', stub: false }]
+  assert.deepEqual(afterLink(list, 'S1', { id: 2, name: 'G', am_gm: true }), [{ id: '2', name: 'G', stub: false }])
+  assert.deepEqual(afterLink([{ id: 'S1', stub: true }], 'S1', { id: 2, name: 'G', am_gm: true }), [{ id: '2', name: 'G', am_gm: true, stub: false }])
+})
+
+test('a relinked event without an arrow names nobody', () => {
+  const rows = ledgerRows([], [{ id: 'i', name: 'Sword', history: [{ at: '2026-12-17T10:00:00Z', kind: 'relinked', note: 'odd' }] }], [], [])
+  assert.equal(rows[0].label, 'Linked')
+  assert.equal(rows[0].who, '')
 })
