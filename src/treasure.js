@@ -124,10 +124,11 @@ export function balanceRows(balances, chars) {
   const rows = [{ owner: POOL, name: 'Party pool', coins: b[POOL] }]
   for (const c of chars) rows.push({ owner: c.owner, name: c.name, coins: b[c.owner] })
   // A ledger-only owner shows only while it holds coins: after a link moves a
-  // character's coins on, its old key nets to zero and has no name to show.
+  // character's coins on, its old key nets to zero. One still holding coins has no
+  // roster name, so it reads as a former character, not its raw key. (vhez)
   for (const owner of Object.keys(b)) {
     const held = Object.values(b[owner] || {}).some((n) => n)
-    if (held && !rows.some((r) => r.owner === owner)) rows.push({ owner, name: owner, coins: b[owner] })
+    if (held && !rows.some((r) => r.owner === owner)) rows.push({ owner, name: 'Former character', coins: b[owner] })
   }
   return rows
 }
