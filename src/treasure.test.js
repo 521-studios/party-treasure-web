@@ -135,6 +135,7 @@ test('groupItems: a missing sub or user_id never matches (no "null" === "null")'
 test('balanceRows: pool first, every character, then ledger-only owners', () => {
   const rows = balanceRows({ POOL: { gp: 5 }, 'CHARACTER#11': { gp: 1 }, 'CHARACTER#50': { cp: 3 } }, chars)
   assert.deepEqual(rows.map((r) => r.owner), ['POOL', 'CHARACTER#11', 'CHARACTER#12', 'CHARACTER#13', 'CHARACTER#50'])
+  assert.equal(rows[4].name, 'Former character') // a ledger-only key never shows raw
   assert.equal(rows[2].coins, undefined) // no ledger entry yet → shown as —
   assert.equal(balanceRows(null, []).length, 1)
   // A linked character's old key, netted to zero, isn't shown.
