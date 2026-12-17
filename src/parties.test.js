@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink } from './parties.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink, players } from './parties.js'
 import { groupItems, ledgerRows } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
@@ -110,6 +110,12 @@ test('a failed link names open trades; only a server or network failure gets the
   assert.equal(linkError({ status: 409, body: {} }, 'that game already has a Party Treasure party'), 'that game already has a Party Treasure party')
   assert.equal(linkError({ status: 400 }, 'bad map'), 'bad map')
   assert.equal(linkError({ status: 403 }, 'not GM'), 'not GM')
+  assert.equal(linkError({ status: 502 }, 'could not reach Let’s Roll', 'Create game'), 'could not reach Let’s Roll. Click Create game again to finish.')
+})
+
+test('players are the characters someone else claimed', () => {
+  const chars = [{ name: 'Mine', claimed: true, mine: true }, { name: 'Val', claimed: true }, { name: 'Open' }, { name: 'Hench', npc: true }]
+  assert.deepEqual(players(chars), ['Val'])
 })
 
 test('after linking, the stub leaves the list and the game is there once', () => {

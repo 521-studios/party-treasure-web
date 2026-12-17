@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { characterStatus, defaultMap, mapProblem, linkError } from '../parties.js'
+import { characterStatus, defaultMap, mapProblem, linkError, players } from '../parties.js'
 
 // A stub's GM links the party to a Let's Roll game they run (32oq.3), one-way: pick
 // the game, check which character becomes which (or stays here as their NPC), see
-// who loses access, then link. onLinked(game) opens the game's party.
-export default function LinkGame({ gameID, games, onLinked }) {
+// who loses access, then link. Or create a new game from the party (32oq.5): each
+// character comes across as itself. onLinked(game) opens the game's party.
+export default function LinkGame({ gameID, games, chars, onLinked }) {
   const [game, setGame] = useState('')
   const [proposal, setProposal] = useState(null)
   const [map, setMap] = useState({})
@@ -45,12 +46,41 @@ export default function LinkGame({ gameID, games, onLinked }) {
       })
   }
 
+  const create = () => {
+    if (!window.confirm('Create a Let’s Roll game from this party? This can’t be undone: Let’s Roll will decide who is in the party.')) return
+    setBusy(true)
+    setError(null)
+    party
+      .createGame(gameID)
+      .then((p) => {
+        const got = expectShape(p, 'object', 'the new game')
+        onLinked({ id: got.lets_roll_game_id, name: got.name, am_gm: true })
+      })
+      .catch((e) => {
+        setError(linkError(e, errorMessage(e), 'Create game'))
+        setBusy(false)
+      })
+  }
+  const waiting = players(chars)
+
   return (
     <details className="link-game">
       <summary>
         <h2>Link to a Let’s Roll game</h2>
       </summary>
       <p className="muted">Move this party into a Let’s Roll game you run. Its treasure comes along; Let’s Roll’s characters and players take over.</p>
+      <h3>A new game</h3>
+      <p className="muted">Make a Let’s Roll game from this party: every character comes along as itself, with its treasure.</p>
+      {waiting.length ? (
+        <p className="warn" role="status">
+          {waiting.length === 1 ? `${waiting[0]}’s player` : `The players of ${waiting.join(', ')}`} won’t see this party until they open the game in Let’s Roll and click
+          Join game.
+        </p>
+      ) : null}
+      <button type="button" disabled={busy} onClick={create}>
+        Create game
+      </button>
+      <h3>A game you run</h3>
       {games.length ? (
         <label>
           Game{' '}

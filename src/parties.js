@@ -77,11 +77,14 @@ export const notAdopted = (e) => (e?.status === 409 ? null : Promise.reject(e))
 // What a failed link says. Open trades block it; a server or network failure may
 // have stopped part-way, and linking again finishes it. Other refusals (and the
 // API's retryable 409s) say so themselves.
-export function linkError(e, message) {
+export function linkError(e, message, button = 'Link') {
   const open = e?.body?.open_trades
   if (open?.length) return `Finish the ${open.length === 1 ? 'open trade' : `${open.length} open trades`} first (accept, decline or cancel).`
-  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click Link again to finish.` : message
+  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click ${button} again to finish.` : message
 }
+
+// The stub's players: characters claimed by someone other than the GM viewing.
+export const players = (chars) => (chars || []).filter((c) => c.claimed && !c.mine && !c.npc).map((c) => c.name)
 
 // The party list once a stub is linked: the stub goes, the game stays (or is added).
 export function afterLink(list, stubID, game) {
