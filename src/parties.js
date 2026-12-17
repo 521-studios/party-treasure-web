@@ -74,12 +74,13 @@ export function gameRoster(members, own) {
 // /characters' 409 means "never a stub": no rows of its own. Anything else fails.
 export const notAdopted = (e) => (e?.status === 409 ? null : Promise.reject(e))
 
-// What a failed link says. Open trades block it; anything else may have stopped
-// part-way, and linking again finishes it.
+// What a failed link says. Open trades block it; a server or network failure may
+// have stopped part-way, and linking again finishes it. Other refusals (and the
+// API's retryable 409s) say so themselves.
 export function linkError(e, message) {
   const open = e?.body?.open_trades
   if (open?.length) return `Finish the ${open.length === 1 ? 'open trade' : `${open.length} open trades`} first (accept, decline or cancel).`
-  return e?.status >= 500 || e?.status === 409 || !e?.status ? `${message} Click Link again to finish.` : message
+  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click Link again to finish.` : message
 }
 
 // The party list once a stub is linked: the stub goes, the game stays (or is added).

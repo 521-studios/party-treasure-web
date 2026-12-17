@@ -102,12 +102,12 @@ test('a game’s roster adds an adopted party’s NPCs; a never-adopted game (40
   await assert.rejects(notAdopted({ status: 500 }), (e) => e.status === 500)
 })
 
-test('a failed link names open trades, and says a retry finishes anything that may be part-done', () => {
+test('a failed link names open trades; only a server or network failure gets the retry hint', () => {
   assert.equal(linkError({ status: 409, body: { open_trades: ['T1'] } }, 'x'), 'Finish the open trade first (accept, decline or cancel).')
   assert.equal(linkError({ status: 409, body: { open_trades: ['T1', 'T2'] } }, 'x'), 'Finish the 2 open trades first (accept, decline or cancel).')
-  assert.equal(linkError({ status: 500 }, 'could not move everything'), 'could not move everything Click Link again to finish.')
-  assert.equal(linkError({ status: 409, body: {} }, 'changed'), 'changed Click Link again to finish.')
-  assert.equal(linkError(new TypeError('Failed to fetch'), 'Failed to fetch'), 'Failed to fetch Click Link again to finish.')
+  assert.equal(linkError({ status: 500 }, 'could not move everything'), 'could not move everything. Click Link again to finish.')
+  assert.equal(linkError(new TypeError('Failed to fetch'), 'Failed to fetch.'), 'Failed to fetch. Click Link again to finish.')
+  assert.equal(linkError({ status: 409, body: {} }, 'that game already has a Party Treasure party'), 'that game already has a Party Treasure party')
   assert.equal(linkError({ status: 400 }, 'bad map'), 'bad map')
   assert.equal(linkError({ status: 403 }, 'not GM'), 'not GM')
 })
