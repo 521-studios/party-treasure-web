@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus } from './parties.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened } from './parties.js'
 import { groupItems } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
@@ -34,4 +34,26 @@ test("a stub's own characters are My items through the API's mine flag", () => {
   assert.deepEqual(chars.map(characterStatus), ['you', 'NPC'])
   assert.equal(characterStatus({ claimed: true }), 'claimed')
   assert.equal(characterStatus({}), 'unclaimed')
+})
+
+test('loadParties lists one source when the other fails or answers garbage, and never rejects', async () => {
+  const msg = (e) => e.message
+  const games = async () => [{ id: 1, name: 'LR' }]
+  const stubs = async () => [{ id: '01S', name: 'S' }]
+  const boom = async () => {
+    throw new Error('down')
+  }
+  assert.deepEqual((await loadParties(games, stubs, msg)).list.map((p) => p.id), ['1', '01S'])
+  const a = await loadParties(boom, stubs, msg)
+  assert.deepEqual([a.list.map((p) => p.id), a.errors], [['01S'], ['Let’s Roll campaigns (down)']])
+  const b = await loadParties(games, async () => null, msg)
+  assert.deepEqual(b.list.map((p) => p.id), ['1'])
+  assert.match(b.errors[0], /^parties \(empty or malformed/)
+  assert.deepEqual((await loadParties(async () => [null, { id: 2 }], stubs, msg)).list.map((p) => p.id), ['2', '01S'])
+})
+
+test('keepOpened keeps a party opened before the list arrived, without duplicating one it has', () => {
+  const list = [{ id: '1' }, { id: '01S' }]
+  assert.deepEqual(keepOpened(list, null), list)
+  assert.deepEqual(keepOpened(list, [{ id: '01S' }, { id: '01NEW' }]).map((p) => p.id), ['1', '01S', '01NEW'])
 })

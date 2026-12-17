@@ -9,7 +9,7 @@ import { ulid } from '../ulid.js'
 // takes characters back, and runs the invite link. A player can leave their
 // character. Every change reloads the roster (onReload); leaving your last
 // character leaves the party (onLeft). Starts open while the party has no characters.
-export default function Roster({ gameID, isGM, chars, ready, onReload, onLeft }) {
+export default function Roster({ gameID, isGM, chars, ready, failed, onReload, onLeft }) {
   const [open, setOpen] = useState(null) // null until toggled: follow "no characters yet"
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -66,7 +66,7 @@ export default function Roster({ gameID, isGM, chars, ready, onReload, onLeft })
             ))}
           </ul>
         ) : (
-          <p className="empty">{ready ? 'No characters yet.' : 'Loading characters…'}</p>
+          <p className="empty">{failed ? 'Could not load the characters. Reload to try again.' : ready ? 'No characters yet.' : 'Loading characters…'}</p>
         )}
         {error ? <p className="error" role="alert">{error}</p> : null}
         {isGM ? (
@@ -176,7 +176,9 @@ function InviteLink({ gameID }) {
       .finally(() => setBusy(false))
   }
   const copy = () =>
-    navigator.clipboard.writeText(link).then(
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(link)) // no clipboard API off https: falls to the message
+      .then(
       () => setCopied(true),
       () => setError('Could not copy: select the link and copy it.'),
     )

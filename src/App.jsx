@@ -19,30 +19,14 @@ import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
 import { fetchGames } from './api/letsroll.js'
 import { party } from './api/party.js'
-import { errorMessage, expectShape } from './api/errors.js'
-import { mergeParties, takeJoin } from './parties.js'
+import { errorMessage } from './api/errors.js'
+import { keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
 
 // An invite link's token, kept in this tab across the sign-in redirect (which drops the fragment).
 const JOIN_KEY = 'pt.join'
-
-// Both sources of parties; one failing still lists the other's. → { list, errors }
-async function loadParties() {
-  const [g, s] = await Promise.allSettled([fetchGames(), party.listParties()])
-  const errors = []
-  const take = (r, what) => {
-    try {
-      if (r.status === 'rejected') throw r.reason
-      return expectShape(r.value, 'array', what)
-    } catch (e) {
-      errors.push(`${what} (${errorMessage(e)})`)
-      return []
-    }
-  }
-  return { list: mergeParties(take(g, 'Let’s Roll campaigns'), take(s, 'parties')), errors }
-}
 
 // An invite link's token: keep it for this tab and drop it from the URL.
 function takeJoinLink() {
@@ -114,8 +98,8 @@ export default function App() {
   useEffect(() => {
     if (status !== 'authed' || listed.current) return
     listed.current = true
-    loadParties().then(({ list, errors }) => {
-      setGames((gs) => [...list, ...(gs || []).filter((g) => !list.some((x) => x.id === g.id))])
+    loadParties(fetchGames, party.listParties, errorMessage).then(({ list, errors }) => {
+      setGames((gs) => keepOpened(list, gs))
       setListErrors(errors)
     })
   }, [status])

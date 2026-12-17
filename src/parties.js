@@ -21,16 +21,38 @@ export const inviteURL = (origin, token) => `${origin}/#${new URLSearchParams({ 
 // lets-roll games, then party-treasure's own parties, as one list of { id, name, am_gm, stub }.
 // Ids are compared as strings: lets-roll's are integers, a stub's a ULID, so they can't collide.
 export function mergeParties(games, stubs) {
+  const ok = (p) => p && typeof p === 'object' && p.id != null
   return [
-    ...(games || []).map((g) => ({ ...g, id: String(g.id), stub: false })),
-    ...(stubs || []).filter((p) => !p.lets_roll_game_id).map((p) => ({ ...p, id: String(p.id), stub: true })),
+    ...(games || []).filter(ok).map((g) => ({ ...g, id: String(g.id), stub: false })),
+    ...(stubs || []).filter((p) => ok(p) && !p.lets_roll_game_id).map((p) => ({ ...p, id: String(p.id), stub: true })),
   ]
 }
+
+// Both sources of parties; one failing still lists the other's. Never rejects.
+// → { list, errors: ['<source> (<why>)', ...] }
+export async function loadParties(fetchGames, listParties, errorMessage) {
+  const errors = []
+  const take = async (fetch, what) => {
+    try {
+      const v = await fetch()
+      if (!Array.isArray(v)) throw new Error(`empty or malformed response from ${what}`)
+      return v
+    } catch (e) {
+      errors.push(`${what} (${errorMessage(e)})`)
+      return []
+    }
+  }
+  const [games, stubs] = await Promise.all([take(fetchGames, 'Let’s Roll campaigns'), take(listParties, 'parties')])
+  return { list: mergeParties(games, stubs), errors }
+}
+
+// The loaded list, plus any party opened (created or joined) before it arrived.
+export const keepOpened = (list, current) => [...list, ...(current || []).filter((g) => !list.some((x) => x.id === g.id))]
 
 // A stub's /characters → the roster shape treasure.js uses ({ owner, name, ... }),
 // carrying the API's mine/npc/claimed so isMine needs no principal ids.
 export function stubCharacters(list) {
-  return (list || []).map((c) => ({ id: c.id, owner: c.owner || `CHARACTER#${c.id}`, name: c.name, mine: !!c.mine, npc: !!c.npc, claimed: !!c.claimed }))
+  return (list || []).map((c) => ({ id: c.id, owner: c.owner, name: c.name, mine: !!c.mine, npc: !!c.npc, claimed: !!c.claimed }))
 }
 
 // What a roster row says about who plays the character.

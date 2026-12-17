@@ -197,12 +197,12 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }
       </table>
       {stub && !isGM ? (
         <div className="gm-tools">
-          <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
+          <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
         </div>
       ) : null}
       {isGM ? (
         <div className="gm-tools">
-          {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
+          {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
           <details>
             <summary>
               <h2>Add treasure</h2>
