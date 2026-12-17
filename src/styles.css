@@ -496,12 +496,40 @@ input.coin {
   cursor: pointer;
 }
 
+.impersonating button:focus-visible {
+  outline-color: #1a1a1a; /* the global --accent ring is 1.39:1 on --gold */
+  outline-offset: 2px;
+}
+
+.impersonating strong {
+  overflow-wrap: anywhere;
+}
+
+.app-header {
+  flex-wrap: wrap;
+}
+
 .who {
   display: flex;
   gap: 1rem;
   align-items: baseline;
+  min-width: 0;
+}
+
+.who button {
+  white-space: nowrap;
 }
 
 .who a {
   color: var(--fg);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow: the email and Sign out go on their own line under the title. */
+@media (max-width: 480px) {
+  .who {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
 }
