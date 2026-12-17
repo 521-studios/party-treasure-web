@@ -20,7 +20,7 @@ import { campaignParam, campaignHref } from './url.js'
 import { fetchGames } from './api/letsroll.js'
 import { party } from './api/party.js'
 import { errorMessage } from './api/errors.js'
-import { keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
+import { afterLink, keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
@@ -85,6 +85,12 @@ export default function App() {
   const endJoin = () => {
     sessionStorage.removeItem(JOIN_KEY)
     setJoinToken(null)
+  }
+
+  // A stub was linked to a Let's Roll game: the game is the party now.
+  const linked = (game) => {
+    setGames((gs) => afterLink(gs, campaignId, game))
+    select(game)
   }
 
   // A player left their last character in a stub party: it's no longer theirs.
@@ -226,7 +232,15 @@ export default function App() {
                   selectedId={campaign?.id}
                 />
                 {campaign ? (
-                  <TreasureView gameID={campaign.id} isGM={!!campaign.am_gm} sub={sub} stub={campaign.stub} onLeft={leftParty} />
+                  <TreasureView
+                    gameID={campaign.id}
+                    isGM={!!campaign.am_gm}
+                    sub={sub}
+                    stub={campaign.stub}
+                    onLeft={leftParty}
+                    linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
+                    onLinked={linked}
+                  />
                 ) : null}
               </>
             )}

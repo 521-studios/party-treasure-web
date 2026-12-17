@@ -13,7 +13,8 @@ import PartyRules from './PartyRules.jsx'
 import Trades from './Trades.jsx'
 import History from './History.jsx'
 import Roster from './Roster.jsx'
-import { stubCharacters } from '../parties.js'
+import LinkGame from './LinkGame.jsx'
+import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
 // The party's treasure: balances for the pool and every character
 // (always visible), the GM's Add/Move tools (collapsed), then my items, the pool's,
@@ -21,10 +22,12 @@ import { stubCharacters } from '../parties.js'
 // Clicking a name opens its detail (ItemCard) in place. Masking is the API's job — a player's
 // masked-unidentified items arrive with the identity already stripped.
 // A party with no Let's Roll game (stub) keeps its roster in party-treasure-api, with
-// a Roster panel to run it; a lets-roll campaign's comes from lets-roll (32oq).
-export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }) {
+// a Roster panel to run it; a lets-roll campaign's comes from lets-roll (32oq). A
+// stub's GM can link it to one of linkGames, their Let's Roll games (onLinked).
+export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, linkGames = [], onLinked }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
+  const [former, setFormer] = useState([]) // an adopted party's old characters, for history's names
   const [rosterReady, setRosterReady] = useState(false)
   const [error, setError] = useState(null)
   const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
@@ -47,6 +50,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }
     setOpenID(null)
     setRefreshError(null)
     setChars([])
+    setFormer([])
     setRosterReady(false)
     setNames({})
     setEntries({})
@@ -63,14 +67,20 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }
   }, [gameID, stub])
 
   // Also after a stub's roster changes. A late answer for another party is dropped.
+  // A lets-roll campaign that was a stub (adopted, 32oq.3) adds its own rows: its
+  // NPCs, and its old characters' names. Any other campaign answers 409: none.
   function loadRoster(g, alive = () => current.current === g) {
     const got = stub
-      ? party.getCharacters(g).then((list) => stubCharacters(expectShape(list, 'array', 'the party roster')))
-      : fetchMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster')))
+      ? party.getCharacters(g).then((list) => ({ cs: stubCharacters(expectShape(list, 'array', 'the party roster')), old: [] }))
+      : Promise.all([
+          fetchMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster'))),
+          party.getCharacters(g).then((own) => expectShape(own, 'array', 'the party’s own characters'), notAdopted),
+        ]).then(([cs, own]) => gameRoster(cs, own))
     got
-      .then((cs) => {
+      .then(({ cs, old }) => {
         if (!alive()) return
         setChars(cs)
+        setFormer(old)
         setRosterError(null)
         setRosterReady(true)
       })
@@ -215,6 +225,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }
             </summary>
             <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
           </details>
+          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} onLinked={onLinked} /> : null}
         </div>
       ) : null}
 
@@ -240,7 +251,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft }
       ) : null}
 
       <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
-      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={chars} trades={tradesFor(trades, gameID)} />
+      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={[...chars, ...former]} trades={tradesFor(trades, gameID)} />
       <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
     </section>
   )

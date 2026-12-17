@@ -375,6 +375,7 @@ export const LEDGER_KINDS = {
   assign: 'Assigned',
   adjust: 'Adjusted',
   trade: 'Trade',
+  relink: 'Linked to Let’s Roll',
 }
 
 // The Trades panel's latest list if it belongs to this campaign, else null (not loaded).
@@ -412,6 +413,11 @@ export function ledgerRows(ledger, items, chars, trades) {
     ;(it.history || []).forEach((ev, i) => {
       const row = { id: `${it.id}:${i}`, at: ev.at, who: '', items: [itemLabel(it).text], moves: [], note: '' }
       if (ev.kind === 'identified') rows.push({ ...row, label: 'Identified' })
+      else if (ev.kind === 'relinked') {
+        // The note is "<old owner> → <new owner>" (32oq.3).
+        const [from, to] = (ev.note || '').split(' → ')
+        rows.push({ ...row, label: 'Linked', who: to ? `${ownerName(from, chars)} → ${ownerName(to, chars)}` : '' })
+      }
       else if (ev.kind === 'assigned' && !ev.note?.startsWith('trade ')) {
         const owner = ev.note === POOL || ev.note?.startsWith('CHARACTER#')
         // A GM's free-form note can name a masked item; the API doesn't mask history, so drop it here.

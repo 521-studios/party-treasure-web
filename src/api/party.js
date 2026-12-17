@@ -80,4 +80,14 @@ export const party = {
   // client_ulid } → { party, character }. A bad or revoked token is a 404.
   lookupInvite: (token, opts) => request('POST', '/api/party/invites/lookup', { body: { token }, ...opts }),
   claimInvite: (body, opts) => request('POST', '/api/party/invites/claim', { body, ...opts }),
+
+  // Linking a stub to a Let's Roll game the GM runs (32oq.3), one-way. getAdoption
+  // → { game, characters: [{ ...character, suggested? }], lets_roll_characters:
+  // [{ id, name, player? }], losing_access: [name] }. adopt body = { game_id, map:
+  // { <character id>: <lets-roll character id, or '' to keep as the GM's NPC> } };
+  // a 409 for open trades lists them in open_trades. A re-POST finishes an
+  // interrupted link.
+  getAdoption: (gameID, game, opts) =>
+    request('GET', `/api/party/parties/${gameID}/adoption?game_id=${encodeURIComponent(game)}`, opts),
+  adopt: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/adopt`, { body, ...opts }),
 }

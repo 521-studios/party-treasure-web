@@ -55,6 +55,56 @@ export function stubCharacters(list) {
   return (list || []).map((c) => ({ id: c.id, owner: c.owner, name: c.name, mine: !!c.mine, npc: !!c.npc, claimed: !!c.claimed }))
 }
 
+// An adopted party's own /characters (32oq.3) next to its lets-roll roster: npcs
+// still hold things and take part; former are the characters that became lets-roll
+// ones, kept only so history can still name them.
+export function adoptedRows(list) {
+  const rows = stubCharacters(list)
+  const linked = new Set((list || []).filter((c) => c.linked_to).map((c) => c.id))
+  return { npcs: rows.filter((c) => c.npc && !linked.has(c.id)), former: rows.filter((c) => linked.has(c.id)) }
+}
+
+// A lets-roll game's roster: its members plus, if it was a stub, the party's own
+// rows. own is null for a game that never was one (its /characters answers 409).
+export function gameRoster(members, own) {
+  const { npcs, former } = adoptedRows(own)
+  return { cs: [...members, ...npcs], old: former }
+}
+
+// /characters' 409 means "never a stub": no rows of its own. Anything else fails.
+export const notAdopted = (e) => (e?.status === 409 ? null : Promise.reject(e))
+
+// What a failed link says. Open trades block it; a server or network failure may
+// have stopped part-way, and linking again finishes it. Other refusals (and the
+// API's retryable 409s) say so themselves.
+export function linkError(e, message) {
+  const open = e?.body?.open_trades
+  if (open?.length) return `Finish the ${open.length === 1 ? 'open trade' : `${open.length} open trades`} first (accept, decline or cancel).`
+  return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click Link again to finish.` : message
+}
+
+// The party list once a stub is linked: the stub goes, the game stays (or is added).
+export function afterLink(list, stubID, game) {
+  const g = { ...game, id: String(game.id), stub: false }
+  const rest = (list || []).filter((x) => x.id !== stubID)
+  return rest.some((x) => x.id === g.id) ? rest : [...rest, g]
+}
+
+// The adoption proposal's starting map: each character's suggested match, else
+// kept as an NPC ('').
+export const defaultMap = (proposal) => Object.fromEntries((proposal?.characters || []).map((c) => [c.id, c.suggested || '']))
+
+// Why a map can't be sent, or null: each Let's Roll character takes at most one.
+export function mapProblem(map, letsRoll) {
+  const seen = new Set()
+  for (const to of Object.values(map || {})) {
+    if (!to) continue
+    if (seen.has(to)) return `${letsRoll?.find((c) => c.id === to)?.name || to} is picked twice`
+    seen.add(to)
+  }
+  return null
+}
+
 // What a roster row says about who plays the character.
 export function characterStatus(c) {
   if (c.npc) return 'NPC'
