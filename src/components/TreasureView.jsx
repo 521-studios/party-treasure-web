@@ -228,6 +228,7 @@ export default function TreasureView({ gameID, isGM, sub }) {
 // the lot they show, so an open lot that changes (and leaves its stack) keeps its
 // row and its detail state.
 // ponytail: lot-at-a-time actions; add bulk sell/assign if big stacks get common.
+const next = (lots, it) => lots[(lots.indexOf(it) + 1) % lots.length]
 function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onToggle, onItemChange, onSold, onRefresh }) {
   return (
     <ul className="item-list">
@@ -265,8 +266,13 @@ function ItemList({ items, entries, isGM, gameID, chars, showOwner, openID, onTo
             {open ? (
               <div className="item-detail">
                 {lots.length > 1 ? (
+                  // Lots that arrived separately stack but never merge; step through
+                  // them to act on the rest. (nwfu design)
                   <p className="muted">
-                    These controls act on {it.qty || 1} of the {qty}.
+                    These controls act on {it.qty || 1} of the {qty}; the rest arrived separately.{' '}
+                    <button className="link" onClick={() => onToggle(next(lots, it).id)}>
+                      Show the other {next(lots, it).qty || 1}
+                    </button>
                   </p>
                 ) : null}
                 <ItemDetail item={it} isGM={isGM} gameID={gameID} chars={chars} onItemChange={onItemChange} onSold={onSold} onRefresh={onRefresh} />

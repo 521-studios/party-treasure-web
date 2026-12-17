@@ -272,7 +272,7 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
     <form className="sell-form" onSubmit={submit}>
       {offerCp == null ? <p className="muted">{PRICE_NOTES[priceStatus]}</p> : null}
       {total > 1 ? (
-        <label>
+        <label className="sell-count">
           How many{' '}
           <input
             type="number"
@@ -286,23 +286,27 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
           of {total}
         </label>
       ) : null}
-      {SELL_DENOMS.map((d) => (
-        <label key={d}>
-          <input
-            type="number"
-            min="0"
-            step="1"
-            className="coin"
-            value={coins[d]}
-            disabled={busy}
-            onChange={(e) => {
-              setTouched(true)
-              setCoins((c) => ({ ...c, [d]: e.target.value }))
-            }}
-          />{' '}
-          {d}
-        </label>
-      ))}
+      {/* Price on its own labelled line, coin fields kept together (nwfu design). */}
+      <span className="sell-price">
+        Price
+        {SELL_DENOMS.map((d) => (
+          <label key={d}>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              className="coin"
+              value={coins[d]}
+              disabled={busy}
+              onChange={(e) => {
+                setTouched(true)
+                setCoins((c) => ({ ...c, [d]: e.target.value }))
+              }}
+            />{' '}
+            {d}
+          </label>
+        ))}
+      </span>
       <input
         type="text"
         placeholder="Note (optional)"
