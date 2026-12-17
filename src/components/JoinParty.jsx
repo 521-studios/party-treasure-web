@@ -23,7 +23,7 @@ export default function JoinParty({ token, onJoined, onCancel }) {
         if (!got.party || !Array.isArray(got.characters)) throw new Error('empty or malformed response from the invite')
         setOffer(got)
       })
-      .catch((e) => alive && setError(errorMessage(e)))
+      .catch((e) => alive && setError(e?.status === 404 ? 'This invite link no longer works. Ask your GM for a new one.' : errorMessage(e)))
     return () => {
       alive = false
     }
@@ -81,7 +81,7 @@ export default function JoinParty({ token, onJoined, onCancel }) {
             {open.map((c) => (
               <li key={c.id}>
                 <button className="campaign" onClick={() => claim({ character_id: c.id })} disabled={busy}>
-                  {c.name}
+                  Join as {c.name}
                 </button>
               </li>
             ))}
