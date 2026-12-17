@@ -15,10 +15,27 @@ import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import CampaignList from './components/CampaignList.jsx'
 import TreasureView from './components/TreasureView.jsx'
+import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
+import { fetchGames } from './api/letsroll.js'
+import { party } from './api/party.js'
+import { errorMessage } from './api/errors.js'
+import { keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
 
 // The API clients pull the bearer from the live OIDC session.
 setTokenProvider(getAccessToken)
+
+// An invite link's token, kept in this tab across the sign-in redirect (which drops the fragment).
+const JOIN_KEY = 'pt.join'
+
+// An invite link's token: keep it for this tab and drop it from the URL.
+function takeJoinLink() {
+  const join = takeJoin(window.location.hash)
+  if (!join.token) return
+  sessionStorage.setItem(JOIN_KEY, join.token)
+  window.history.replaceState({}, '', window.location.pathname + window.location.search + join.rest)
+  window.dispatchEvent(new Event(JOIN_KEY))
+}
 
 // auth-service's /account (public-api.md §3). lets-roll, the prod issuer until its
 // cut-over (cy73.25), has none: there the authority is also the lets-roll host.
@@ -31,8 +48,15 @@ export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
   const [campaignId, setCampaignId] = useState(() => campaignParam(window.location.search))
-  const [games, setGames] = useState(null)
-  const campaign = games?.find((g) => String(g.id) === campaignId) ?? null // { id, name, am_gm }
+  const [games, setGames] = useState(null) // lets-roll campaigns and stub parties: { id, name, am_gm, stub }
+  const [listErrors, setListErrors] = useState(null) // null until the list has loaded
+  const [joinToken, setJoinToken] = useState(() => sessionStorage.getItem(JOIN_KEY))
+  useEffect(() => {
+    const on = () => setJoinToken(sessionStorage.getItem(JOIN_KEY))
+    window.addEventListener(JOIN_KEY, on)
+    return () => window.removeEventListener(JOIN_KEY, on)
+  }, [])
+  const campaign = games?.find((g) => g.id === campaignId) ?? null
   const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
@@ -51,6 +75,35 @@ export default function App() {
     setCampaignId(null)
   }
 
+  // Create then open (and join then open): list the party now, without a reload.
+  const openParty = (p) => {
+    const id = String(p.id)
+    setGames((gs) => (gs?.some((g) => g.id === id) ? gs : [...(gs || []), ...mergeParties([], [p])]))
+    select(p)
+  }
+
+  const endJoin = () => {
+    sessionStorage.removeItem(JOIN_KEY)
+    setJoinToken(null)
+  }
+
+  // A player left their last character in a stub party: it's no longer theirs.
+  const leftParty = () => {
+    setGames((gs) => gs.filter((g) => g.id !== campaignId))
+    switchCampaign()
+  }
+
+  // Once signed in. A party opened meanwhile (create or join) is kept: the list may predate it.
+  const listed = useRef(false)
+  useEffect(() => {
+    if (status !== 'authed' || listed.current) return
+    listed.current = true
+    loadParties(fetchGames, party.listParties, errorMessage).then(({ list, errors }) => {
+      setGames((gs) => keepOpened(list, gs))
+      setListErrors(errors)
+    })
+  }, [status])
+
   useEffect(() => {
     document.title = campaign ? `${campaign.name} · Party Treasure` : 'Party Treasure'
   }, [campaign?.name])
@@ -58,16 +111,22 @@ export default function App() {
   useEffect(() => {
     const onPop = () => setCampaignId(campaignParam(window.location.search))
     window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    // An invite link pasted into an open tab only changes the hash: no reload, no boot.
+    window.addEventListener('hashchange', takeJoinLink)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('hashchange', takeJoinLink)
+    }
   }, [])
 
-  // A link to a campaign you're not in: say so and drop it from the URL.
+  // A link to a campaign you're not in: say so and drop it from the URL. Not when a
+  // source failed to load: the campaign may be in it.
   useEffect(() => {
-    if (!games || !campaignId || campaign) return
+    if (!listErrors || listErrors.length || !campaignId || campaign) return
     window.history.replaceState({}, '', '/')
     setCampaignId(null)
-    setError('That campaign link isn’t one of your campaigns.')
-  }, [games, campaignId, campaign])
+    setError('That party link isn’t one of your parties.')
+  }, [campaignId, campaign, listErrors])
 
   useEffect(() => {
     if (booted.current) return // once, even under StrictMode (the auth code is single-use)
@@ -78,6 +137,7 @@ export default function App() {
         const rest = impersonation.take(window.location.hash)
         if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
         if (impersonation.takeEnded()) setError('The impersonation session has ended.')
+        takeJoinLink()
         if (window.location.pathname === '/auth/callback') {
           // login() carried the pre-sign-in query through as OIDC state.
           const back = campaignParam((await completeLogin())?.state)
@@ -136,7 +196,7 @@ export default function App() {
 
         {status === 'signin' ? (
           <div className="signin">
-            <p>Sign in to view your party’s treasure.</p>
+            <p>{joinToken ? 'Sign in to join the party you were invited to.' : 'Sign in to view your party’s treasure.'}</p>
             <button className="campaign" style={{ maxWidth: '12rem' }} onClick={() => login()}>
               Sign in
             </button>
@@ -145,8 +205,31 @@ export default function App() {
 
         {status === 'authed' ? (
           <>
-            <CampaignList onSelect={select} onLoad={setGames} onSwitch={switchCampaign} selectedId={campaign?.id} />
-            {campaign ? <TreasureView gameID={String(campaign.id)} isGM={!!campaign.am_gm} sub={sub} /> : null}
+            {joinToken ? (
+              <JoinParty
+                key={joinToken}
+                token={joinToken}
+                onJoined={(p) => {
+                  endJoin()
+                  openParty(p)
+                }}
+                onCancel={endJoin}
+              />
+            ) : (
+              <>
+                <CampaignList
+                  parties={listErrors ? games : null}
+                  errors={listErrors || []}
+                  onSelect={select}
+                  onSwitch={switchCampaign}
+                  onCreated={openParty}
+                  selectedId={campaign?.id}
+                />
+                {campaign ? (
+                  <TreasureView gameID={campaign.id} isGM={!!campaign.am_gm} sub={sub} stub={campaign.stub} onLeft={leftParty} />
+                ) : null}
+              </>
+            )}
           </>
         ) : null}
       </main>

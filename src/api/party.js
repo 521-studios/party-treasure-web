@@ -50,4 +50,34 @@ export const party = {
   // another edit landed first (reload and retry).
   updateSettings: (gameID, body, opts) =>
     request('PATCH', `/api/party/parties/${gameID}/settings`, { body, ...opts }),
+
+  // Parties with no Let's Roll game (32oq). listParties returns the caller's
+  // [{ id, name, am_gm }]; createParty makes one with the caller as GM (body =
+  // { name, client_ulid }; a reused client_ulid returns the first party, 200).
+  listParties: (opts) => request('GET', '/api/party/parties', opts),
+  createParty: (body, opts) => request('POST', '/api/party/parties', { body, ...opts }),
+
+  // A stub's roster: [{ id, owner, name, claimed, mine, npc }]. addCharacter (GM)
+  // body = { name, client_ulid, npc? }: the client_ulid becomes the character's id.
+  // updateCharacter (GM) sends { name?, npc? }. unclaim: a player leaves their own
+  // character, or the GM takes one back.
+  getCharacters: (gameID, opts) => request('GET', `/api/party/parties/${gameID}/characters`, opts),
+  addCharacter: (gameID, body, opts) => request('POST', `/api/party/parties/${gameID}/characters`, { body, ...opts }),
+  updateCharacter: (gameID, charID, body, opts) =>
+    request('PATCH', `/api/party/parties/${gameID}/characters/${encodeURIComponent(charID)}`, { body, ...opts }),
+  unclaim: (gameID, charID, opts) =>
+    request('POST', `/api/party/parties/${gameID}/characters/${encodeURIComponent(charID)}/unclaim`, opts),
+
+  // The GM's invite link. makeInvite returns { token, created_at } and revokes the
+  // old one; the token is never shown again (getInvite has only the dates, 404 when
+  // there is no link). The token is secret: it goes in bodies, never in a path.
+  getInvite: (gameID, opts) => request('GET', `/api/party/parties/${gameID}/invite`, opts),
+  makeInvite: (gameID, opts) => request('PUT', `/api/party/parties/${gameID}/invite`, { body: {}, ...opts }),
+  revokeInvite: (gameID, opts) => request('DELETE', `/api/party/parties/${gameID}/invite`, opts),
+
+  // Joining: lookupInvite → { party, characters } (the unclaimed ones and the
+  // caller's own); claimInvite body = { token, character_id } or { token, name,
+  // client_ulid } → { party, character }. A bad or revoked token is a 404.
+  lookupInvite: (token, opts) => request('POST', '/api/party/invites/lookup', { body: { token }, ...opts }),
+  claimInvite: (body, opts) => request('POST', '/api/party/invites/claim', { body, ...opts }),
 }

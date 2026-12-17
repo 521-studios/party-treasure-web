@@ -68,7 +68,8 @@ export function characters(members) {
 // principal (principal_id: a ULID for sign-ups, the user id as text for migrated
 // users) or, from Doorkeeper, the lets-roll user id. Same rule as the API's
 // letsroll.Member.Is (it enforces; this only shapes the UI). A missing sub never matches.
-const isMine = (c, sub) => sub != null && sub !== '' && (c.principalId === String(sub) || c.userId === String(sub))
+// A stub party's roster says so itself (mine, from party-treasure-api).
+const isMine = (c, sub) => c.mine === true || (sub != null && sub !== '' && (c.principalId === String(sub) || c.userId === String(sub)))
 
 // Owner key → display name. Unknown characters (left the game) keep their key.
 export function ownerName(owner, chars) {

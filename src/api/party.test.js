@@ -86,3 +86,48 @@ test('release and settings calls hit their paths with the right methods', async 
   )
   assert.ok(calls[2].opts.headers['x-amz-content-sha256'])
 })
+
+test('the invite token travels in the body, never the URL', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return { ok: true, status: 200, text: async () => '{}' }
+  }
+  const o = { tokenProvider: async () => 't', fetchImpl }
+  await party.lookupInvite('SECRET', o)
+  await party.claimInvite({ token: 'SECRET', character_id: 'c1' }, o)
+  assert.deepEqual(calls.map((c) => [c.opts.method, c.url.replace(/^.*\/api\/party/, '')]), [['POST', '/invites/lookup'], ['POST', '/invites/claim']])
+  for (const c of calls) {
+    assert.doesNotMatch(c.url, /SECRET/)
+    assert.match(c.opts.body, /"token":"SECRET"/)
+  }
+})
+
+test('each party, roster and invite call hits its method and path', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push([opts.method, url.replace(/^.*\/api\/party/, ''), opts.body ?? null])
+    return { ok: true, status: 200, text: async () => '{}' }
+  }
+  const o = { tokenProvider: async () => 't', fetchImpl }
+  await party.listParties(o)
+  await party.createParty({ name: 'P', client_ulid: 'u' }, o)
+  await party.getCharacters('g1', o)
+  await party.addCharacter('g1', { name: 'C', client_ulid: 'c', npc: true }, o)
+  await party.updateCharacter('g1', 'a/b', { npc: false }, o)
+  await party.unclaim('g1', 'a/b', o)
+  await party.getInvite('g1', o)
+  await party.makeInvite('g1', o)
+  await party.revokeInvite('g1', o)
+  assert.deepEqual(calls, [
+    ['GET', '/parties', null],
+    ['POST', '/parties', '{"name":"P","client_ulid":"u"}'],
+    ['GET', '/parties/g1/characters', null],
+    ['POST', '/parties/g1/characters', '{"name":"C","client_ulid":"c","npc":true}'],
+    ['PATCH', '/parties/g1/characters/a%2Fb', '{"npc":false}'],
+    ['POST', '/parties/g1/characters/a%2Fb/unclaim', null],
+    ['GET', '/parties/g1/invite', null],
+    ['PUT', '/parties/g1/invite', '{}'],
+    ['DELETE', '/parties/g1/invite', null],
+  ])
+})
