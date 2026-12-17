@@ -213,7 +213,6 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
       {isGM ? (
         <div className="gm-tools">
           {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
-          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} onLinked={onLinked} /> : null}
           <details>
             <summary>
               <h2>Add treasure</h2>
@@ -226,6 +225,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
             </summary>
             <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
           </details>
+          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} onLinked={onLinked} /> : null}
         </div>
       ) : null}
 

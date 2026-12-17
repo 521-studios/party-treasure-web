@@ -101,7 +101,8 @@ export default function LinkGame({ gameID, games, onLinked }) {
           )}
           {proposal.losing_access.length ? (
             <p className="warn" role="status">
-              Not in {proposal.game?.name || 'that game'}: {proposal.losing_access.join(', ')}. Their players won’t see this party after linking.
+              {proposal.losing_access.length === 1 ? `${proposal.losing_access[0]}’s player isn’t` : `The players of ${proposal.losing_access.join(', ')} aren’t`} in {proposal.game?.name || 'that game'}, so
+              they’ll lose this party when you link. Invite them to the game in Let’s Roll first, or link anyway.
             </p>
           ) : null}
           {problem ? <p className="error">{problem}</p> : null}
