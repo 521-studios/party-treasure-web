@@ -13,6 +13,7 @@ export default function LinkGame({ gameID, games, chars, onLinked }) {
   const [map, setMap] = useState({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [createError, setCreateError] = useState(null)
 
   const pick = (id) => {
     setGame(id)
@@ -49,7 +50,7 @@ export default function LinkGame({ gameID, games, chars, onLinked }) {
   const create = () => {
     if (!window.confirm('Create a Let’s Roll game from this party? This can’t be undone: Let’s Roll will decide who is in the party.')) return
     setBusy(true)
-    setError(null)
+    setCreateError(null)
     party
       .createGame(gameID)
       .then((p) => {
@@ -57,7 +58,8 @@ export default function LinkGame({ gameID, games, chars, onLinked }) {
         onLinked({ id: got.lets_roll_game_id, name: got.name, am_gm: true })
       })
       .catch((e) => {
-        setError(linkError(e, errorMessage(e), 'Create game'))
+        const msg = linkError(e, errorMessage(e), 'Create game')
+        setCreateError(msg.charAt(0).toUpperCase() + msg.slice(1))
         setBusy(false)
       })
   }
@@ -68,7 +70,7 @@ export default function LinkGame({ gameID, games, chars, onLinked }) {
       <summary>
         <h2>Link to a Let’s Roll game</h2>
       </summary>
-      <p className="muted">Move this party into a Let’s Roll game you run. Its treasure comes along; Let’s Roll’s characters and players take over.</p>
+      <p className="muted">Move this party into Let’s Roll: as a new game, or into a game you already run. Its treasure comes along.</p>
       <h3>A new game</h3>
       <p className="muted">Make a Let’s Roll game from this party: every character comes along as itself, with its treasure.</p>
       {waiting.length ? (
@@ -80,7 +82,13 @@ export default function LinkGame({ gameID, games, chars, onLinked }) {
       <button type="button" disabled={busy} onClick={create}>
         Create game
       </button>
+      {createError ? (
+        <p className="error" role="alert">
+          {createError}
+        </p>
+      ) : null}
       <h3>A game you run</h3>
+      <p className="muted">Let’s Roll’s characters and players take over.</p>
       {games.length ? (
         <label>
           Game{' '}
