@@ -137,6 +137,8 @@ test('balanceRows: pool first, every character, then ledger-only owners', () => 
   assert.deepEqual(rows.map((r) => r.owner), ['POOL', 'CHARACTER#11', 'CHARACTER#12', 'CHARACTER#13', 'CHARACTER#50'])
   assert.equal(rows[2].coins, undefined) // no ledger entry yet → shown as —
   assert.equal(balanceRows(null, []).length, 1)
+  // A linked character's old key, netted to zero, isn't shown.
+  assert.deepEqual(balanceRows({ 'CHARACTER#hero': { gp: 0, cp: 0 } }, []).map((r) => r.owner), ['POOL'])
 })
 
 test('refSource picks fetch / json / custom / hidden by ref shape', () => {

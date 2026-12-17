@@ -123,8 +123,11 @@ export function balanceRows(balances, chars) {
   const b = balances || {}
   const rows = [{ owner: POOL, name: 'Party pool', coins: b[POOL] }]
   for (const c of chars) rows.push({ owner: c.owner, name: c.name, coins: b[c.owner] })
+  // A ledger-only owner shows only while it holds coins: after a link moves a
+  // character's coins on, its old key nets to zero and has no name to show.
   for (const owner of Object.keys(b)) {
-    if (!rows.some((r) => r.owner === owner)) rows.push({ owner, name: owner, coins: b[owner] })
+    const held = Object.values(b[owner] || {}).some((n) => n)
+    if (held && !rows.some((r) => r.owner === owner)) rows.push({ owner, name: owner, coins: b[owner] })
   }
   return rows
 }
