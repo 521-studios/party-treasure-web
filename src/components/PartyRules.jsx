@@ -117,7 +117,6 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
             min="0"
             max="100"
             className="pct"
-            aria-label="default sale percent"
             value={pct}
             disabled={saving}
             onChange={(e) => setPct(e.target.value)}
@@ -135,7 +134,6 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
       <label>
         Sale coins go to
         <select
-          aria-label="sale proceeds"
           value={settings.sale_proceeds}
           disabled={saving}
           onChange={(e) => save({ sale_proceeds: e.target.value })}
@@ -147,7 +145,6 @@ export default function PartyRules({ gameID, isGM, onSettings }) {
       <label>
         Trades
         <select
-          aria-label="coin rule"
           value={settings.coin_rule || 'fungible'}
           disabled={saving}
           onChange={(e) => save({ coin_rule: e.target.value })}
