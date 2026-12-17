@@ -306,7 +306,7 @@ export function tradeActions(trade, mine) {
 
 // The POST /trades body, or { error }. The API re-checks ownership and coverage
 // at offer and accept time; this only shapes the request and refuses what it 400s.
-export function tradeBody({ from, to, itemIds, coins, note }, clientUlid) {
+export function tradeBody({ from, to, lines, coins, note }, clientUlid) {
   if (!from || !to) return { error: 'Pick who gives and who receives.' }
   if (from === to) return { error: 'A trade needs two different sides.' }
   const c = {}
@@ -315,34 +315,51 @@ export function tradeBody({ from, to, itemIds, coins, note }, clientUlid) {
     if (v === null) return { error: 'Coin amounts must be whole numbers, 0 or more.' }
     if (v) c[d] = v
   }
-  const ids = [...new Set(itemIds || [])]
-  if (!ids.length && !Object.keys(c).length) return { error: 'Offer at least one item or some coins.' }
+  const items = (lines || []).filter((l, i, all) => all.findIndex((x) => x.id === l.id) === i)
+  if (!items.length && !Object.keys(c).length) return { error: 'Offer at least one item or some coins.' }
   const body = { from, to, coins: c, client_ulid: clientUlid }
-  if (ids.length) body.item_ids = ids
+  if (items.length) body.items = items
   if (note?.trim()) body.note = note.trim()
   return { body }
 }
 
+// The trade lines for offering n of a stack's items: whole items first, then part
+// of one ({ id, qty }), so the player only ever picks a count. (nwfu)
+export function pickLines(lots, n) {
+  const out = []
+  for (const l of lots || []) {
+    if (n <= 0) break
+    const q = l.qty || 1
+    out.push(q <= n ? { id: l.id } : { id: l.id, qty: n })
+    n -= Math.min(q, n)
+  }
+  return out
+}
+
 // An offer answered with a different trade than the one just sent: the
 // client_ulid replayed an earlier offer that had landed, and edits weren't applied.
+// The API pins a whole line to the item's qty, so only sent qtys are compared.
 export function isStaleTrade(body, trade) {
   if (!trade || trade.from !== body.from || trade.to !== body.to) return true
   if (MOVE_DENOMS.some((d) => (body.coins[d] || 0) !== (trade.coins?.[d] || 0))) return true
   if ((body.note || '') !== (trade.note || '')) return true
   const ids = (list) => [...(list || [])].sort().join('|')
-  return ids(body.item_ids) !== ids(trade.item_ids)
+  if (ids((body.items || []).map((l) => l.id)) !== ids(trade.item_ids)) return true
+  return (body.items || []).some((l) => l.qty && (trade.items || []).find((t) => t.id === l.id)?.qty !== l.qty)
 }
 
 // A trade's items by display name, from the treasure the viewer already has (so
 // masking is whatever the API applied there). An id the list no longer has
 // (moved or sold since) shows as "an item".
 // Same names merge with their quantities summed: "Dagger ×16", not "Dagger, Dagger, …". (93b2)
+// A line's own qty (what the trade moves) wins over the item's current qty. (nwfu)
 export function tradeItemNames(trade, items) {
   const counts = new Map()
-  for (const id of trade.item_ids || []) {
-    const it = (items || []).find((x) => x.id === id)
+  const lines = trade.items?.length ? trade.items : (trade.item_ids || []).map((id) => ({ id }))
+  for (const l of lines) {
+    const it = (items || []).find((x) => x.id === l.id)
     const text = it ? itemLabel(it).text : 'an item'
-    counts.set(text, (counts.get(text) || 0) + (it?.qty || 1))
+    counts.set(text, (counts.get(text) || 0) + (l.qty || it?.qty || 1))
   }
   return [...counts].map(([text, n]) => (n > 1 ? `${text} ×${n}` : text))
 }

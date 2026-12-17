@@ -302,6 +302,27 @@ button.campaign.selected {
   margin: 0;
 }
 
+/* The count and the price each take a line; the three coin fields never split. (nwfu) */
+.sell-form .sell-count {
+  flex-basis: 100%;
+}
+
+.sell-form .sell-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+/* gp holds five digits (high-level prices); sp/cp carry one digit from a price. */
+.sell-form .sell-price input.coin {
+  width: 3.5em;
+}
+
+.sell-form .sell-price label:first-of-type input.coin {
+  width: 6em;
+}
+
 input.pct,
 input.coin {
   width: 5em;

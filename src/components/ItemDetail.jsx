@@ -218,8 +218,15 @@ const PRICE_NOTES = {
 // remounted while open: a retry reuses it, so a sale whose response was lost
 // replays instead of paying the owner twice. The sale controls above are locked
 // while this is open, so the offer only changes when the entry price loads late.
+// With more than one item, the GM may sell part: How many (all by default); the
+// prefilled price scales to it, and the API splits the part off as item
+// <client_ulid>. (nwfu)
 function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCancel }) {
   const [clientUlid] = useState(ulid)
+  const total = item.qty || 1
+  const [count, setCount] = useState(String(total))
+  const n = coinField(count)
+  const share = (cp) => (cp == null || !n ? cp : Math.round((cp * Math.min(n, total)) / total))
   const [coins, setCoins] = useState(() => prefill(offerCp))
   const [touched, setTouched] = useState(false)
   const [note, setNote] = useState('')
@@ -227,14 +234,18 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!touched && offerCp != null) setCoins(prefill(offerCp))
-  }, [offerCp]) // a late price fills the form, never over the GM's edits
+    if (!touched && offerCp != null) setCoins(prefill(share(offerCp)))
+  }, [offerCp, n]) // a late price or a new count fills the form, never over the GM's edits
 
   const submit = (e) => {
     e.preventDefault()
     // No prefill means blank fields; a sale is irreversible, so blank is not "0".
     if (SELL_DENOMS.every((d) => String(coins[d]).trim() === '')) {
       setError('Enter the sale amount (0 is allowed).')
+      return
+    }
+    if (!n || n > total) {
+      setError(`Sell between 1 and ${total}.`)
       return
     }
     const parsed = Object.fromEntries(SELL_DENOMS.map((d) => [d, coinField(coins[d])]))
@@ -245,10 +256,11 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
     setBusy(true)
     setError(null)
     const body = { client_ulid: clientUlid, coins: parsed }
+    if (n < total) body.qty = n // the sold part comes back as item <client_ulid>
     if (note.trim()) body.note = note.trim()
     party
       .sellItem(gameID, item.id, body)
-      .then((res) => onSold(expectItem(expectShape(res, 'object', 'the sale').item, item.id, 'the sale')))
+      .then((res) => onSold(expectItem(expectShape(res, 'object', 'the sale').item, n < total ? clientUlid : item.id, 'the sale')))
       .catch((err) => {
         setError(errorMessage(err))
         setBusy(false)
@@ -259,23 +271,42 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
   return (
     <form className="sell-form" onSubmit={submit}>
       {offerCp == null ? <p className="muted">{PRICE_NOTES[priceStatus]}</p> : null}
-      {SELL_DENOMS.map((d) => (
-        <label key={d}>
+      {total > 1 ? (
+        <label className="sell-count">
+          How many{' '}
           <input
             type="number"
-            min="0"
-            step="1"
+            min="1"
+            max={total}
             className="coin"
-            value={coins[d]}
+            value={count}
             disabled={busy}
-            onChange={(e) => {
-              setTouched(true)
-              setCoins((c) => ({ ...c, [d]: e.target.value }))
-            }}
+            onChange={(e) => setCount(e.target.value)}
           />{' '}
-          {d}
+          of {total}
         </label>
-      ))}
+      ) : null}
+      {/* Price on its own labelled line, coin fields kept together (nwfu design). */}
+      <span className="sell-price">
+        Price
+        {SELL_DENOMS.map((d) => (
+          <label key={d}>
+            <input
+              type="number"
+              min="0"
+              step="1"
+              className="coin"
+              value={coins[d]}
+              disabled={busy}
+              onChange={(e) => {
+                setTouched(true)
+                setCoins((c) => ({ ...c, [d]: e.target.value }))
+              }}
+            />{' '}
+            {d}
+          </label>
+        ))}
+      </span>
       <input
         type="text"
         placeholder="Note (optional)"
