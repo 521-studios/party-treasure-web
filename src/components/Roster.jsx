@@ -66,8 +66,9 @@ export default function Roster({ gameID, isGM, chars, ready, failed, onReload, o
             ))}
           </ul>
         ) : (
-          <p className="empty">{failed ? 'Could not load the characters. Reload to try again.' : ready ? 'No characters yet.' : 'Loading characters…'}</p>
+          <p className="empty">{ready ? 'No characters yet.' : failed ? null : 'Loading characters…'}</p>
         )}
+        {failed ? <p className="error">Could not load the characters, so this list may be out of date. Reload to try again.</p> : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
         {isGM ? (
           <>
@@ -175,13 +176,15 @@ function InviteLink({ gameID }) {
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setBusy(false))
   }
-  const copy = () =>
+  const copy = () => {
+    setError(null)
     Promise.resolve()
       .then(() => navigator.clipboard.writeText(link)) // no clipboard API off https: falls to the message
       .then(
-      () => setCopied(true),
-      () => setError('Could not copy: select the link and copy it.'),
-    )
+        () => setCopied(true),
+        () => setError('Could not copy: select the link and copy it.'),
+      )
+  }
 
   return (
     <div className="invite">

@@ -49,7 +49,7 @@ test('loadParties lists one source when the other fails or answers garbage, and 
   const b = await loadParties(games, async () => null, msg)
   assert.deepEqual(b.list.map((p) => p.id), ['1'])
   assert.match(b.errors[0], /^parties \(empty or malformed/)
-  assert.deepEqual((await loadParties(async () => [null, { id: 2 }], stubs, msg)).list.map((p) => p.id), ['2', '01S'])
+  assert.deepEqual((await loadParties(async () => [null, { name: 'no id' }, { id: 2 }], stubs, msg)).list.map((p) => p.id), ['2', '01S'])
 })
 
 test('keepOpened keeps a party opened before the list arrived, without duplicating one it has', () => {
