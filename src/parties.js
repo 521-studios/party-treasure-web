@@ -83,6 +83,13 @@ export function linkError(e, message, button = 'Link') {
   return e?.status >= 500 || !e?.status ? `${message.replace(/\.?$/, '.')} Click ${button} again to finish.` : message
 }
 
+// The Let's Roll game a party's unfinished link was into, or null when it isn't frozen. (5id2)
+export const unfinishedLink = (p) => (p?.relinking && p.lets_roll_game_id) || null
+
+// Finish linking's error: a race (409) just needs another click; others as linkError.
+export const finishError = (e, message) =>
+  e?.status === 409 ? 'The party changed while linking. Click Finish linking again.' : capitalised(linkError(e, message, 'Finish linking'))
+
 // The stub's players: characters claimed by someone other than the GM viewing.
 export const players = (chars) => (chars || []).filter((c) => c.claimed && !c.mine).map((c) => c.name)
 

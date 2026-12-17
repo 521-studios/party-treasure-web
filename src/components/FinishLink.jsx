@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/errors.js'
 import { party } from '../api/party.js'
-import { capitalised } from '../parties.js'
+import { unfinishedLink, finishError } from '../parties.js'
 
 // A link into Let's Roll whose move didn't finish leaves the party frozen (every
-// change answers 409). The GM finishes it here by re-sending the link. (5id2)
-export default function FinishLink({ gameID, onFinished }) {
+// change answers 409). The GM finishes it here by re-sending the link; onFrozen
+// tells the view, which hides the tools that would only fail meanwhile. (5id2)
+export default function FinishLink({ gameID, onFinished, onFrozen }) {
   const [game, setGame] = useState(null) // the Let's Roll game, while a link is unfinished
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -16,12 +17,15 @@ export default function FinishLink({ gameID, onFinished }) {
     setError(null)
     party
       .getParty(gameID)
-      .then((p) => alive && setGame(p?.relinking ? p.lets_roll_game_id : null))
-      .catch(() => {}) // a failed check hides the panel; a frozen write still says to retry
+      .then((p) => alive && setGame(unfinishedLink(p)))
+      // A failed check shows no panel: the treasure's own load reports a broken API,
+      // and reloading the page checks again.
+      .catch(() => {})
     return () => {
       alive = false
     }
   }, [gameID])
+  useEffect(() => onFrozen(!!game), [game]) // not onFrozen: the view passes a state setter
 
   if (!game) return null
   const finish = () => {
@@ -33,7 +37,7 @@ export default function FinishLink({ gameID, onFinished }) {
         setGame(null)
         onFinished()
       })
-      .catch((e) => setError(capitalised(errorMessage(e))))
+      .catch((e) => setError(finishError(e, errorMessage(e))))
       .finally(() => setBusy(false))
   }
   return (
