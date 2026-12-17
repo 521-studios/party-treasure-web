@@ -119,7 +119,12 @@ export default function App() {
           <h1>Party Treasure</h1>
           {status === 'authed' ? (
             <span className="who">
-              {accountURL && email ? <a href={accountURL}>{email}</a> : null}
+              {accountURL && email ? (
+                <span className="me">
+                  <a href={accountURL}>{email}</a>
+                  {imp ? <span className="as"> (as {imp.email || `user ${imp.sub}`})</span> : null}
+                </span>
+              ) : null}
               <button className="link" onClick={() => logout()}>Sign out</button>
             </span>
           ) : null}

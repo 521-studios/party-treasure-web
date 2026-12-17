@@ -520,10 +520,18 @@ input.coin {
   white-space: nowrap;
 }
 
-.who a {
-  color: var(--fg);
+.who .me {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.who a {
+  color: var(--fg);
+}
+
+/* While impersonating: whose view this is, beside the GM's own email. */
+.who .as {
+  color: var(--muted);
 }
 
 /* Narrow: the email and Sign out go on their own line under the title. */
