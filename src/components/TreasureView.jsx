@@ -14,6 +14,7 @@ import Trades from './Trades.jsx'
 import History from './History.jsx'
 import Roster from './Roster.jsx'
 import LinkGame from './LinkGame.jsx'
+import FinishLink from './FinishLink.jsx'
 import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
 // The party's treasure: balances for the pool and every character
@@ -210,6 +211,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
           <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
         </div>
       ) : null}
+      {isGM && !stub ? <FinishLink key={`finish-${gameID}`} gameID={gameID} onFinished={onRefresh} /> : null}
       {isGM ? (
         <div className="gm-tools">
           {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
