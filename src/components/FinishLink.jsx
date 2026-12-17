@@ -6,7 +6,8 @@ import { unfinishedLink, finishError } from '../parties.js'
 // A link into Let's Roll whose move didn't finish leaves the party frozen (every
 // change answers 409). The GM finishes it here by re-sending the link; onFrozen
 // tells the view, which hides the tools that would only fail meanwhile. (5id2)
-export default function FinishLink({ gameID, onFinished, onFrozen }) {
+// Players mount it too, for onFrozen only: they see no panel. (4hio)
+export default function FinishLink({ gameID, isGM, onFinished, onFrozen }) {
   const [game, setGame] = useState(null) // the Let's Roll game, while a link is unfinished
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -27,7 +28,7 @@ export default function FinishLink({ gameID, onFinished, onFrozen }) {
   }, [gameID])
   useEffect(() => onFrozen(!!game), [game]) // not onFrozen: the view passes a state setter
 
-  if (!game) return null
+  if (!game || !isGM) return null
   const finish = () => {
     setBusy(true)
     setError(null)

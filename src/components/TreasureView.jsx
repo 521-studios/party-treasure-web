@@ -213,7 +213,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
           <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
         </div>
       ) : null}
-      {isGM && !stub ? <FinishLink key={`finish-${gameID}`} gameID={gameID} onFinished={onRefresh} onFrozen={setFrozen} /> : null}
+      {stub ? null : <FinishLink key={`finish-${gameID}`} gameID={gameID} isGM={isGM} onFinished={onRefresh} onFrozen={setFrozen} />}
       {isGM ? (
         <div className="gm-tools">
           {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
@@ -258,7 +258,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
         </>
       ) : null}
 
-      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
+      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} frozen={frozen} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
       <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={[...chars, ...former]} trades={tradesFor(trades, gameID)} />
       <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
     </section>
