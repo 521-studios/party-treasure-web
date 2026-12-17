@@ -87,6 +87,16 @@ export default function App() {
     setJoinToken(null)
   }
 
+  // A stub was linked to a Let's Roll game: the game is the party now.
+  const linked = (game) => {
+    const g = { ...game, id: String(game.id), stub: false }
+    setGames((gs) => {
+      const rest = (gs || []).filter((x) => x.id !== campaignId)
+      return rest.some((x) => x.id === g.id) ? rest : [...rest, g]
+    })
+    select(g)
+  }
+
   // A player left their last character in a stub party: it's no longer theirs.
   const leftParty = () => {
     setGames((gs) => gs.filter((g) => g.id !== campaignId))
@@ -226,7 +236,15 @@ export default function App() {
                   selectedId={campaign?.id}
                 />
                 {campaign ? (
-                  <TreasureView gameID={campaign.id} isGM={!!campaign.am_gm} sub={sub} stub={campaign.stub} onLeft={leftParty} />
+                  <TreasureView
+                    gameID={campaign.id}
+                    isGM={!!campaign.am_gm}
+                    sub={sub}
+                    stub={campaign.stub}
+                    onLeft={leftParty}
+                    linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
+                    onLinked={linked}
+                  />
                 ) : null}
               </>
             )}

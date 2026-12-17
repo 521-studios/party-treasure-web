@@ -55,6 +55,30 @@ export function stubCharacters(list) {
   return (list || []).map((c) => ({ id: c.id, owner: c.owner, name: c.name, mine: !!c.mine, npc: !!c.npc, claimed: !!c.claimed }))
 }
 
+// An adopted party's own /characters (32oq.3) next to its lets-roll roster: npcs
+// still hold things and take part; former are the characters that became lets-roll
+// ones, kept only so history can still name them.
+export function adoptedRows(list) {
+  const rows = stubCharacters(list)
+  const linked = new Set((list || []).filter((c) => c.linked_to).map((c) => c.id))
+  return { npcs: rows.filter((c) => c.npc && !linked.has(c.id)), former: rows.filter((c) => linked.has(c.id)) }
+}
+
+// The adoption proposal's starting map: each character's suggested match, else
+// kept as an NPC ('').
+export const defaultMap = (proposal) => Object.fromEntries((proposal?.characters || []).map((c) => [c.id, c.suggested || '']))
+
+// Why a map can't be sent, or null: each Let's Roll character takes at most one.
+export function mapProblem(map, letsRoll) {
+  const seen = new Set()
+  for (const to of Object.values(map || {})) {
+    if (!to) continue
+    if (seen.has(to)) return `${letsRoll?.find((c) => c.id === to)?.name || to} is picked twice`
+    seen.add(to)
+  }
+  return null
+}
+
 // What a roster row says about who plays the character.
 export function characterStatus(c) {
   if (c.npc) return 'NPC'

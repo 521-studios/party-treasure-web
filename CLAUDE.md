@@ -14,7 +14,8 @@ party-treasure-web/
 │   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
 │   ├── components/     # CampaignList (+ StartParty), TreasureView, ItemDetail, MoveCoins, Trades,
 │   │                   #   AddTreasure (GM intake, POST /releases), PartyRules (inline settings),
-│   │                   #   Roster (stub roster + invite link), JoinParty (invite landing)
+│   │                   #   Roster (stub roster + invite link), JoinParty (invite landing),
+│   │                   #   LinkGame (GM links a stub to a Let's Roll game)
 │   ├── treasure.js     # pure helpers (labels, owners/grouping, balances, refSource) — tested
 │   ├── parties.js      # stub-party helpers (merge lists, invite fragment, roster shape) — tested
 │   └── App.jsx         # loading → signin → (join) → party select → TreasureView
@@ -37,6 +38,11 @@ is `GET /parties/{id}/characters` (its `mine` flag marks the viewer's own), a li
 party's is lets-roll `/members`; `TreasureView.loadRoster` picks. Invite links are
 `/#join=<token>`: the token stays in the fragment (never sent to a server), is moved to
 sessionStorage (`pt.join`) to survive sign-in, and goes to the API only in bodies.
+
+Linking (32oq.3, one-way): a stub's GM picks one of their lets-roll games in `LinkGame`
+(`GET /adoption` proposes, `POST /adopt` links), then the app opens the game. An
+adopted game's roster is lets-roll's plus the party's own `/characters` (`adoptedRows`:
+NPCs as owners, linked characters as history names only); other games answer 409 there.
 
 ## Masking (do not reimplement)
 party-treasure-api strips a masked+unidentified item's identity server-side for

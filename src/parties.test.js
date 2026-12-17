@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened } from './parties.js'
-import { groupItems } from './treasure.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem } from './parties.js'
+import { groupItems, ledgerRows } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
 
@@ -56,4 +56,37 @@ test('keepOpened keeps a party opened before the list arrived, without duplicati
   const list = [{ id: '1' }, { id: '01S' }]
   assert.deepEqual(keepOpened(list, null), list)
   assert.deepEqual(keepOpened(list, [{ id: '01S' }, { id: '01NEW' }]).map((p) => p.id), ['1', '01S', '01NEW'])
+})
+
+test('an adopted party keeps its NPCs as owners and its linked characters only as names', () => {
+  const { npcs, former } = adoptedRows([
+    { id: 'hero', owner: 'CHARACTER#hero', name: 'Hero', linked_to: '106' },
+    { id: 'hn', owner: 'CHARACTER#hn', name: 'Hench', npc: true },
+    { id: 'val', owner: 'CHARACTER#val', name: 'Valeros', npc: true },
+  ])
+  assert.deepEqual(npcs.map((c) => c.id), ['hn', 'val'])
+  assert.deepEqual(former.map((c) => [c.owner, c.name]), [['CHARACTER#hero', 'Hero']])
+  assert.deepEqual(adoptedRows(null), { npcs: [], former: [] })
+})
+
+test('the link map starts from the suggestions; one Let’s Roll character takes one at most', () => {
+  assert.deepEqual(defaultMap({ characters: [{ id: 'a', suggested: '2' }, { id: 'b' }] }), { a: '2', b: '' })
+  assert.deepEqual(defaultMap(null), {})
+  const lr = [{ id: '2', name: 'Seelah' }]
+  assert.equal(mapProblem({ a: '2', b: '', c: '' }, lr), null)
+  assert.equal(mapProblem({ a: '2', b: '2' }, lr), 'Seelah is picked twice')
+  assert.equal(mapProblem({ a: '9', b: '9' }, lr), '9 is picked twice')
+})
+
+test('history names a relink by the old and new characters', () => {
+  const chars = [{ owner: 'CHARACTER#106', name: 'Seelah' }, { owner: 'CHARACTER#hero', name: 'Hero' }]
+  const items = [{ id: 'i1', name: 'Sword', history: [{ at: '2026-12-17T10:00:00Z', kind: 'relinked', note: 'CHARACTER#hero → CHARACTER#106' }] }]
+  const ledger = [{ id: 'L', at: '2026-12-17T10:00:00Z', kind: 'relink', allocations: [{ owner: 'CHARACTER#hero', coins: { gp: -5 } }, { owner: 'CHARACTER#106', coins: { gp: 5 } }] }]
+  const rows = ledgerRows(ledger, items, chars, [])
+  const item = rows.find((r) => r.id === 'i1:0'), coins = rows.find((r) => r.id === 'L')
+  assert.equal(item.label, 'Linked')
+  assert.equal(item.who, 'Hero → Seelah')
+  assert.deepEqual(item.items, ['Sword'])
+  assert.equal(coins.label, 'Linked to Let’s Roll')
+  assert.deepEqual(coins.moves.map((m) => m.name), ['Hero', 'Seelah'])
 })

@@ -583,6 +583,24 @@ input.coin {
   gap: 0.25rem 0.75rem;
   padding: 0.25rem 0;
 }
+.link-game label select {
+  max-width: 100%;
+}
+.link-map {
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+}
+.link-map th,
+.link-map td {
+  text-align: left;
+  padding: 0.25rem 1rem 0.25rem 0;
+}
+.link-map select {
+  max-width: 100%;
+}
+.warn {
+  color: var(--gold);
+}
 .invite-link {
   display: flex;
   gap: 0.5rem;
