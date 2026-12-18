@@ -26,7 +26,7 @@ const RECENT = 5 // resolved trades shown under the open ones
 // Trades between owners, open to every member. Who may act for which side is the
 // UI's call (myOwners); the API trusts the claimed sides for now. Offers are
 // checked again by the API at accept time, so a stale offer fails there with 409.
-export default function Trades({ gameID, isGM, sub, chars, items, onRefresh, onTrades }) {
+export default function Trades({ gameID, isGM, frozen, sub, chars, items, onRefresh, onTrades }) {
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
   const [actionErrors, setActionErrors] = useState({}) // by trade id; outlives its row, which a reload may remove
@@ -92,6 +92,8 @@ export default function Trades({ gameID, isGM, sub, chars, items, onRefresh, onT
           chars={chars}
           items={items}
           mine={mine}
+          isGM={isGM}
+          frozen={frozen}
           onChanged={changed}
           onOffered={() => setActionErrors((e) => onlyOpen(e, open.map((t) => t.id)))}
         />
@@ -154,7 +156,7 @@ function TradeRow({ trade, gameID, chars, items, actions, onChanged, onError }) 
 // A new offer. One client_ulid per attempt, reused on retry (a lost response
 // replays instead of offering twice), fresh after a success; an answer that
 // isn't the offer just sent means an earlier attempt landed and edits weren't applied.
-function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
+export function OfferForm({ gameID, chars, items, mine, isGM, frozen, onChanged, onOffered }) {
   const [from, setFrom] = useState(mine[0])
   const [to, setTo] = useState('')
   const [counts, setCounts] = useState({}) // stack key → how many of its items to offer (nwfu)
@@ -214,6 +216,12 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
   return (
     <form className="offer-form" onSubmit={submit}>
       <h3>Offer a trade</h3>
+      {frozen ? (
+        <p id="offer-frozen" className="warn">
+          Moving this party into Let’s Roll didn’t finish, so trades can’t be offered yet.{' '}
+          {isGM ? 'Use Finish linking above.' : 'Your GM can finish it.'}
+        </p>
+      ) : null}
       <label>
         From{' '}
         <select value={from} disabled={busy || mine.length === 1} onChange={(e) => pickFrom(e.target.value)}>
@@ -288,7 +296,7 @@ function OfferForm({ gameID, chars, items, mine, onChanged, onOffered }) {
         ))}
       </div>
       <input type="text" placeholder="Note (optional)" value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={busy || frozen} aria-describedby={frozen ? 'offer-frozen' : undefined}>
         {busy ? 'Offering…' : 'Offer'}
       </button>
       {stale ? (
