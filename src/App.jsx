@@ -19,7 +19,7 @@ import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
 import { fetchGames } from './api/letsroll.js'
 import { party } from './api/party.js'
-import { errorMessage } from './api/errors.js'
+import { errorMessage, expectShape } from './api/errors.js'
 import { afterLink, keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
 
 // The API clients pull the bearer from the live OIDC session.
@@ -60,8 +60,7 @@ export default function App() {
   const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
-  const [notice, setNotice] = useState(null) // a done-and-undoable message (a party deleted)
-  const [deletedKey, setDeletedKey] = useState(0) // bumped to reload Recently deleted
+  const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
   const sub = imp ? imp.sub : ownSub
   const booted = useRef(false)
 
@@ -70,12 +69,13 @@ export default function App() {
     if (id !== campaignParam(window.location.search)) window.history.pushState({}, '', campaignHref(id))
     setCampaignId(id)
     setError(null)
-    setNotice(null)
+    setDeleted(null)
   }
 
   const switchCampaign = () => {
     window.history.pushState({}, '', '/')
     setCampaignId(null)
+    setDeleted(null)
   }
 
   // Create then open (and join then open): list the party now, without a reload.
@@ -98,17 +98,26 @@ export default function App() {
 
   // The GM deleted a stub (5c66): off the list, back to it, and say how to undo.
   const deletedParty = () => {
-    const name = campaign?.name || 'The party'
+    const gone = { id: campaignId, name: campaign?.name || 'the party' }
     setGames((gs) => gs.filter((g) => g.id !== campaignId))
     switchCampaign()
-    setDeletedKey((k) => k + 1)
-    setNotice(`Deleted ${name}. You can restore it from Recently deleted for 30 days.`)
+    setDeleted(gone)
   }
 
   // A deleted stub came back: list it and open it.
   const restoredParty = (p) => {
-    setNotice(null)
+    setDeleted(null)
     openParty(p)
+  }
+  const undoDelete = () => {
+    setDeleted((d) => ({ ...d, busy: true }))
+    party
+      .restoreParty(deleted.id)
+      .then((p) => restoredParty(expectShape(p, 'object', 'the restored party')))
+      .catch((e) => {
+        setDeleted((d) => d && { ...d, busy: false })
+        setError(errorMessage(e))
+      })
   }
 
   // A player left their last character in a stub party: it's no longer theirs.
@@ -215,7 +224,14 @@ export default function App() {
         </header>
 
         {error ? <p className="error" role="alert">{error}</p> : null}
-        {notice && !campaign ? <p className="notice" role="status">{notice}</p> : null}
+        {deleted && !campaign ? (
+          <p className="notice" role="status">
+            Deleted {deleted.name}. You can restore it from Recently deleted for 30 days.{' '}
+            <button type="button" disabled={deleted.busy} onClick={undoDelete}>
+              {deleted.busy ? 'Restoring…' : 'Restore'}
+            </button>
+          </p>
+        ) : null}
 
         {status === 'loading' ? <p className="muted">Loading…</p> : null}
 
@@ -249,7 +265,6 @@ export default function App() {
                   onSwitch={switchCampaign}
                   onCreated={openParty}
                   onRestored={restoredParty}
-                  deletedKey={deletedKey}
                   selectedId={campaign?.id}
                 />
                 {campaign ? (

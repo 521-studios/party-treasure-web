@@ -235,7 +235,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, on
             </>
           )}
           {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
-          {stub && !frozen && onDeleted ? <DeleteParty key={`delete-${gameID}`} gameID={gameID} name={name} chars={chars} onDeleted={onDeleted} /> : null}
+          {!frozen && onDeleted ? <DeleteParty key={`delete-${gameID}`} gameID={gameID} name={name} chars={chars} onDeleted={onDeleted} letsRoll={!stub} /> : null}
         </div>
       ) : null}
 

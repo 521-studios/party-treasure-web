@@ -16,3 +16,11 @@ test('with players, the explanation includes them', () => {
   const html = renderToStaticMarkup(<DeleteParty gameID="S1" name="Crew" chars={[{ name: 'Pip', claimed: true, mine: false }]} onDeleted={() => {}} />)
   assert.match(html, /from you and your players/)
 })
+
+test('a Let’s Roll game says it’s deleted there and links to it, with no delete button', () => {
+  const html = renderToStaticMarkup(<DeleteParty gameID="77" name="Extinction Curse" chars={[]} onDeleted={() => {}} letsRoll />)
+  assert.match(html, /<summary><h2>Delete party<\/h2><\/summary>/)
+  assert.match(html, /This party is the Let’s Roll game Extinction Curse, so it’s deleted there\./)
+  assert.match(html, /href="[^"]*\/games\/77"/)
+  assert.doesNotMatch(html, /Delete party…|<button/)
+})

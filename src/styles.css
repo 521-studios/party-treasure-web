@@ -633,6 +633,11 @@ button.danger {
   border-color: var(--danger);
   color: var(--danger);
 }
+.delete-party .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .notice {
   color: var(--fg);
 }
