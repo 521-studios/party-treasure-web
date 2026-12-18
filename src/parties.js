@@ -136,3 +136,14 @@ export function characterStatus(c) {
   if (c.mine) return 'you'
   return c.claimed ? 'claimed' : 'unclaimed'
 }
+
+// The delete confirm's warning for the stub's players (5c66), or '' when there are none.
+export function deleteWarning(names) {
+  if (!names.length) return ''
+  const who = names.length === 1 ? `${names[0]}’s player loses` : `The players of ${names.join(', ')} lose`
+  return `${who} this party and what they hold in it until you restore it.`
+}
+
+// "erased on 17 January" for a deleted party's purge_at (5c66).
+export const erasedOn = (iso, locale) =>
+  `erased on ${new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}`

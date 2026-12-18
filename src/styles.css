@@ -626,3 +626,24 @@ input.coin {
 .finish-link {
   margin: 0.75rem 0 1rem;
 }
+
+/* Delete and restore a party (5c66). The destructive button only appears after
+   "Delete party…", and names the party. */
+button.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.notice {
+  color: var(--fg);
+}
+.recently-deleted ul {
+  list-style: none;
+  padding: 0;
+}
+.recently-deleted li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0;
+}

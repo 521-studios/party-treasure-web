@@ -60,6 +60,8 @@ export default function App() {
   const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
+  const [notice, setNotice] = useState(null) // a done-and-undoable message (a party deleted)
+  const [deletedKey, setDeletedKey] = useState(0) // bumped to reload Recently deleted
   const sub = imp ? imp.sub : ownSub
   const booted = useRef(false)
 
@@ -68,6 +70,7 @@ export default function App() {
     if (id !== campaignParam(window.location.search)) window.history.pushState({}, '', campaignHref(id))
     setCampaignId(id)
     setError(null)
+    setNotice(null)
   }
 
   const switchCampaign = () => {
@@ -91,6 +94,21 @@ export default function App() {
   const linked = (game) => {
     setGames((gs) => afterLink(gs, campaignId, game))
     select(game)
+  }
+
+  // The GM deleted a stub (5c66): off the list, back to it, and say how to undo.
+  const deletedParty = () => {
+    const name = campaign?.name || 'The party'
+    setGames((gs) => gs.filter((g) => g.id !== campaignId))
+    switchCampaign()
+    setDeletedKey((k) => k + 1)
+    setNotice(`Deleted ${name}. You can restore it from Recently deleted for 30 days.`)
+  }
+
+  // A deleted stub came back: list it and open it.
+  const restoredParty = (p) => {
+    setNotice(null)
+    openParty(p)
   }
 
   // A player left their last character in a stub party: it's no longer theirs.
@@ -197,6 +215,7 @@ export default function App() {
         </header>
 
         {error ? <p className="error" role="alert">{error}</p> : null}
+        {notice && !campaign ? <p className="notice" role="status">{notice}</p> : null}
 
         {status === 'loading' ? <p className="muted">Loading…</p> : null}
 
@@ -229,17 +248,21 @@ export default function App() {
                   onSelect={select}
                   onSwitch={switchCampaign}
                   onCreated={openParty}
+                  onRestored={restoredParty}
+                  deletedKey={deletedKey}
                   selectedId={campaign?.id}
                 />
                 {campaign ? (
                   <TreasureView
                     gameID={campaign.id}
+                    name={campaign.name}
                     isGM={!!campaign.am_gm}
                     sub={sub}
                     stub={campaign.stub}
                     onLeft={leftParty}
                     linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
                     onLinked={linked}
+                    onDeleted={deletedParty}
                   />
                 ) : null}
               </>

@@ -59,6 +59,14 @@ export const party = {
   listParties: (opts) => request('GET', '/api/party/parties', opts),
   createParty: (body, opts) => request('POST', '/api/party/parties', { body, ...opts }),
 
+  // GM only, a party with no Let's Roll game (5c66). deleteParty hides it from
+  // everyone at once (204); for 30 days listDeletedParties returns it as
+  // { id, name, am_gm, deleted_at, purge_at } and restoreParty brings it back whole
+  // (returns the party; 429 if the GM already runs as many parties as one may).
+  deleteParty: (gameID, opts) => request('DELETE', `/api/party/parties/${gameID}`, opts),
+  listDeletedParties: (opts) => request('GET', '/api/party/parties?deleted=true', opts),
+  restoreParty: (gameID, opts) => request('POST', `/api/party/parties/${gameID}/restore`, opts),
+
   // A stub's roster: [{ id, owner, name, claimed, mine, npc }]. addCharacter (GM)
   // body = { name, client_ulid, npc? }: the client_ulid becomes the character's id.
   // updateCharacter (GM) sends { name?, npc? }. unclaim: a player leaves their own
