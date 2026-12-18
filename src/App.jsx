@@ -113,7 +113,12 @@ export default function App() {
     setDeleted((d) => ({ ...d, busy: true }))
     party
       .restoreParty(deleted.id)
-      .then((p) => restoredParty(expectShape(p, 'object', 'the restored party')))
+      .then((p) => {
+        const back = expectShape(p, 'object', 'the restored party')
+        // Opened another party meanwhile: list it back, but don't pull them away.
+        if (campaignParam(window.location.search)) setGames((gs) => [...(gs || []), ...mergeParties([], [back])])
+        else restoredParty(back)
+      })
       .catch((e) => {
         setDeleted((d) => d && { ...d, busy: false })
         setError(errorMessage(e))
@@ -226,7 +231,7 @@ export default function App() {
         {error ? <p className="error" role="alert">{error}</p> : null}
         {deleted && !campaign ? (
           <p className="notice" role="status">
-            Deleted {deleted.name}. You can restore it from Recently deleted for 30 days.{' '}
+            Deleted {deleted.name}. Restorable for 30 days.{' '}
             <button type="button" disabled={deleted.busy} onClick={undoDelete}>
               {deleted.busy ? 'Restoring…' : 'Restore'}
             </button>

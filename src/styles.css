@@ -638,9 +638,6 @@ button.danger {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.notice {
-  color: var(--fg);
-}
 .recently-deleted ul {
   list-style: none;
   padding: 0;
