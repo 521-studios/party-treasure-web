@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { ulid } from '../ulid.js'
+import RecentlyDeleted from './RecentlyDeleted.jsx'
 
 // Every party the signed-in user belongs to: lets-roll campaigns and parties with no
 // Let's Roll game (32oq), merged by App. Unlike the GM-only encounter builder,
@@ -9,7 +10,7 @@ import { ulid } from '../ulid.js'
 // can show GM tools. Once a party is picked, the list collapses to its name with a
 // Switch control, so the treasure leads the page (fp8h). `errors` lists the sources
 // that failed: the other's parties still show.
-export default function CampaignList({ parties, errors, onSelect, onSwitch, onCreated, selectedId }) {
+export default function CampaignList({ parties, errors, onSelect, onSwitch, onCreated, onRestored, selectedId }) {
   if (parties === null) return <p className="muted">Loading parties…</p>
 
   const picked = parties.find((g) => g.id === selectedId)
@@ -49,6 +50,7 @@ export default function CampaignList({ parties, errors, onSelect, onSwitch, onCr
         </ul>
       )}
       <StartParty onCreated={onCreated} />
+      {onRestored ? <RecentlyDeleted onRestored={onRestored} /> : null}
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink, players, waitingWarning, createdGame, capitalised, unfinishedLink, finishError } from './parties.js'
+import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink, players, waitingWarning, createdGame, capitalised, unfinishedLink, finishError, deleteWarning, erasedOn } from './parties.js'
 import { groupItems, ledgerRows } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
@@ -155,4 +155,14 @@ test('Finish linking errors: a race asks for another click; others read like Lin
   assert.equal(finishError({ status: 409 }, 'the party changed while linking; retry to finish'), 'The party changed while linking. Click Finish linking again.')
   assert.equal(finishError({ status: 502 }, 'could not reach Let’s Roll'), 'Could not reach Let’s Roll. Click Finish linking again to finish.')
   assert.equal(finishError({ status: 403 }, 'only the GM can link'), 'Only the GM can link')
+})
+
+test('the delete warning names the players who lose the party, or is empty (5c66)', () => {
+  assert.equal(deleteWarning([]), '')
+  assert.equal(deleteWarning(['Pip']), 'Pip’s player loses this party and what they hold in it until you restore it.')
+  assert.match(deleteWarning(['Pip', 'Ezren']), /^The players of Pip, Ezren lose this party/)
+})
+
+test('a deleted party says the day it is erased', () => {
+  assert.equal(erasedOn('2027-01-17T03:41:27Z', 'en-GB'), 'erased on 17 January 2027')
 })

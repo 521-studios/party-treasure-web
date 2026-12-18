@@ -139,3 +139,21 @@ test('each party, roster and invite call hits its method and path', async () => 
     ['GET', '/parties/g1', null],
   ])
 })
+
+test('delete, restore and the deleted list hit their paths (5c66)', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push({ url, opts })
+    return url.endsWith('/S1')
+      ? { ok: true, status: 204, text: async () => '' }
+      : { ok: true, status: 200, text: async () => (url.includes('deleted') ? '[]' : '{"id":"S1"}') }
+  }
+  const o = { tokenProvider: async () => 't', fetchImpl }
+  assert.equal(await party.deleteParty('S1', o), null)
+  assert.deepEqual(await party.listDeletedParties(o), [])
+  assert.deepEqual(await party.restoreParty('S1', o), { id: 'S1' })
+  assert.deepEqual(
+    calls.map((c) => `${c.opts.method} ${c.url.replace(/^.*\/api\/party/, '')}`),
+    ['DELETE /parties/S1', 'GET /parties?deleted=true', 'POST /parties/S1/restore'],
+  )
+})

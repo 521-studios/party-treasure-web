@@ -14,6 +14,7 @@ import Trades from './Trades.jsx'
 import History from './History.jsx'
 import Roster from './Roster.jsx'
 import LinkGame from './LinkGame.jsx'
+import DeleteParty from './DeleteParty.jsx'
 import FinishLink from './FinishLink.jsx'
 import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
@@ -25,7 +26,7 @@ import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 // A party with no Let's Roll game (stub) keeps its roster in party-treasure-api, with
 // a Roster panel to run it; a lets-roll campaign's comes from lets-roll (32oq). A
 // stub's GM can link it to one of linkGames, their Let's Roll games (onLinked).
-export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, linkGames = [], onLinked }) {
+export default function TreasureView({ gameID, name, isGM, sub, stub = false, onLeft, linkGames = [], onLinked, onDeleted }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
   const [former, setFormer] = useState([]) // an adopted party's old characters, for history's names
@@ -234,6 +235,7 @@ export default function TreasureView({ gameID, isGM, sub, stub = false, onLeft, 
             </>
           )}
           {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
+          {!frozen && onDeleted ? <DeleteParty key={`delete-${gameID}`} gameID={gameID} name={name} chars={chars} onDeleted={onDeleted} letsRoll={!stub} /> : null}
         </div>
       ) : null}
 

@@ -19,7 +19,7 @@ import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
 import { fetchGames } from './api/letsroll.js'
 import { party } from './api/party.js'
-import { errorMessage } from './api/errors.js'
+import { errorMessage, expectShape } from './api/errors.js'
 import { afterLink, keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
 
 // The API clients pull the bearer from the live OIDC session.
@@ -60,6 +60,7 @@ export default function App() {
   const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
+  const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
   const sub = imp ? imp.sub : ownSub
   const booted = useRef(false)
 
@@ -68,11 +69,13 @@ export default function App() {
     if (id !== campaignParam(window.location.search)) window.history.pushState({}, '', campaignHref(id))
     setCampaignId(id)
     setError(null)
+    setDeleted(null)
   }
 
   const switchCampaign = () => {
     window.history.pushState({}, '', '/')
     setCampaignId(null)
+    setDeleted(null)
   }
 
   // Create then open (and join then open): list the party now, without a reload.
@@ -91,6 +94,35 @@ export default function App() {
   const linked = (game) => {
     setGames((gs) => afterLink(gs, campaignId, game))
     select(game)
+  }
+
+  // The GM deleted a stub (5c66): off the list, back to it, and say how to undo.
+  const deletedParty = () => {
+    const gone = { id: campaignId, name: campaign?.name || 'the party' }
+    setGames((gs) => gs.filter((g) => g.id !== campaignId))
+    switchCampaign()
+    setDeleted(gone)
+  }
+
+  // A deleted stub came back: list it and open it.
+  const restoredParty = (p) => {
+    setDeleted(null)
+    openParty(p)
+  }
+  const undoDelete = () => {
+    setDeleted((d) => ({ ...d, busy: true }))
+    party
+      .restoreParty(deleted.id)
+      .then((p) => {
+        const back = expectShape(p, 'object', 'the restored party')
+        // Opened another party meanwhile: list it back, but don't pull them away.
+        if (campaignParam(window.location.search)) setGames((gs) => [...(gs || []), ...mergeParties([], [back])])
+        else restoredParty(back)
+      })
+      .catch((e) => {
+        setDeleted((d) => d && { ...d, busy: false })
+        setError(errorMessage(e))
+      })
   }
 
   // A player left their last character in a stub party: it's no longer theirs.
@@ -197,6 +229,14 @@ export default function App() {
         </header>
 
         {error ? <p className="error" role="alert">{error}</p> : null}
+        {deleted && !campaign ? (
+          <p className="notice" role="status">
+            Deleted {deleted.name}. Restorable for 30 days.{' '}
+            <button type="button" disabled={deleted.busy} onClick={undoDelete}>
+              {deleted.busy ? 'Restoring…' : 'Restore'}
+            </button>
+          </p>
+        ) : null}
 
         {status === 'loading' ? <p className="muted">Loading…</p> : null}
 
@@ -229,17 +269,20 @@ export default function App() {
                   onSelect={select}
                   onSwitch={switchCampaign}
                   onCreated={openParty}
+                  onRestored={restoredParty}
                   selectedId={campaign?.id}
                 />
                 {campaign ? (
                   <TreasureView
                     gameID={campaign.id}
+                    name={campaign.name}
                     isGM={!!campaign.am_gm}
                     sub={sub}
                     stub={campaign.stub}
                     onLeft={leftParty}
                     linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
                     onLinked={linked}
+                    onDeleted={deletedParty}
                   />
                 ) : null}
               </>
