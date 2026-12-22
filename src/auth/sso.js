@@ -22,3 +22,26 @@ export function isNoSession(err) {
 export function isSessionEnded(err) {
   return err?.error === 'invalid_grant'
 }
+
+// Access tokens live 15 min. A stored token with more than this left was refreshed under 30 s ago.
+const FRESH_SECONDS = 15 * 60 - 30
+
+// The one way this app refreshes (bd xhiy): a refresh_token grant inside a cross-tab lock.
+// The refresh token is single use and every tab shares it, so two tabs refreshing at once
+// would hand one of them invalid_grant and sign it out. Inside the lock the stored user is
+// re-read: if another tab just refreshed, adopt its tokens (fresh) instead of refreshing again.
+// invalid_grant means the SSO session ended (a sign-out in any 521 app): sign out here too.
+// Any other error keeps the user; the next trigger retries.
+export function createSessionCheck({ getUser, refresh, removeUser, fresh, lock, now = () => Date.now() }) {
+  return () =>
+    lock(async () => {
+      const u = await getUser()
+      if (!u) return
+      if (u.expires_at - now() / 1000 > FRESH_SECONDS) return fresh(u)
+      try {
+        await refresh()
+      } catch (e) {
+        if (isSessionEnded(e)) await removeUser()
+      }
+    })
+}

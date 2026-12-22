@@ -5,12 +5,12 @@
 // verifiable via the provider's JWKS — that is the
 // token the cluster APIs (party-treasure-api) verify. So the bearer we send
 // to the API is `user.access_token`, not the id_token. Access tokens expire in
-// 15 min and refresh tokens are issued, so automaticSilentRenew keeps a working
+// 15 min and refresh tokens are issued, so checkSession() keeps a working
 // session across a long sitting.
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { SSO_TRIED_KEY, isSessionEnded, shouldTrySilent } from './sso.js'
+import { SSO_TRIED_KEY, createSessionCheck, shouldTrySilent } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -27,24 +27,43 @@ const userManager = new UserManager({
   redirect_uri: redirectUri,
   response_type: 'code', // PKCE is applied automatically for the code flow
   scope: 'openid',
-  automaticSilentRenew: true, // uses the refresh token (15-min access token)
+  automaticSilentRenew: false, // checkSession() below refreshes, one tab at a time
   userStore: new WebStorageStateStore({ store: window.localStorage }),
   post_logout_redirect_uri: `${window.location.origin}/`,
 })
 
-// Signed out from any 521 app ends the SSO session, and our refresh token with it.
-// Sign out only if the stored refresh token is still the one this tab used: another
-// tab may have just rotated it, and its new tokens must survive our failed refresh.
-if (config.sso) {
-  let ownRefresh = null
-  userManager.getUser().then((u) => { ownRefresh = u?.refresh_token ?? null })
-  userManager.events.addUserLoaded((u) => { ownRefresh = u.refresh_token ?? null })
-  userManager.events.addSilentRenewError(async (e) => {
-    if (!isSessionEnded(e)) return
-    const stored = await userManager.getUser()
-    if (!stored || stored.refresh_token === ownRefresh) await userManager.removeUser()
-  })
+// Refreshes (bd xhiy): no automaticSilentRenew; every refresh is checkSession(), on load,
+// when the tab comes back into view, and a minute before the token expires. A sign-out in
+// another app then shows here at the next focus, not up to 15 min later.
+const userKey = `oidc.user:${config.authority}:${config.clientId}`
+// No Web Locks (very old browsers): run unlocked, as before.
+const lock = (fn) => (navigator.locks ? navigator.locks.request('oidc-refresh', fn) : fn())
+export const checkSession = createSessionCheck({
+  getUser: () => userManager.getUser(),
+  refresh: () => userManager.signinSilent(), // the refresh_token grant: one POST, no iframe or redirect
+  removeUser: () => userManager.removeUser(),
+  fresh: (u) => userManager.events.load(u), // another tab's tokens: move this tab's expiry timer to them
+  lock,
+})
+
+let timer
+function scheduleRefresh(u) {
+  clearTimeout(timer)
+  if (u?.expires_at) timer = setTimeout(checkSession, Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
 }
+userManager.events.addUserLoaded(scheduleRefresh)
+userManager.events.addUserUnloaded(() => clearTimeout(timer))
+userManager.getUser().then(scheduleRefresh)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkSession()
+})
+// Another tab refreshed or signed out: follow it.
+window.addEventListener('storage', async (e) => {
+  if (e.key !== userKey && e.key !== null) return // null: storage cleared
+  const u = await userManager.getUser()
+  if (u) userManager.events.load(u)
+  else userManager.removeUser()
+})
 
 export function onUserChange(cb) {
   // Keep the exact handler references so the returned cleanup actually
