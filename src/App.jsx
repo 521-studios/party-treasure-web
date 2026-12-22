@@ -17,7 +17,8 @@ import {
 import { isNoSession } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
-import CampaignList from './components/CampaignList.jsx'
+import CampaignList, { CampaignMenu } from './components/CampaignList.jsx'
+import BrandBand from './components/BrandBand.jsx'
 import TreasureView from './components/TreasureView.jsx'
 import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
@@ -41,12 +42,9 @@ function takeJoinLink() {
   window.dispatchEvent(new Event(JOIN_KEY))
 }
 
-// auth-service's /account (public-api.md §3). lets-roll, the prod issuer until its
-// cut-over (cy73.25), has none: there the authority is also the lets-roll host.
-const accountURL =
-  config.authority && config.authority !== config.letsRollURL
-    ? `${config.authority}/account?${new URLSearchParams({ client_id: config.clientId, return_to: `${window.location.origin}/` })}`
-    : null
+// auth-service's host, for the account menu's /account links (public-api.md §3).
+// lets-roll, the issuer in local dev, has no /account: there the authority is also the lets-roll host.
+const accountBase = config.authority && config.authority !== config.letsRollURL ? config.authority : null
 
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
@@ -203,7 +201,7 @@ export default function App() {
         if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()
         setOwnSub(user?.profile?.sub ?? null)
-        if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
+        if (user && accountBase) userinfoEmail(user.access_token).then(setEmail, () => {})
         const s = user ? await getImpersonation() : null
         if (s) {
           setImp({ sub: s.sub, email: null })
@@ -231,22 +229,8 @@ export default function App() {
           <button onClick={stopImpersonation}>Stop</button>
         </div>
       ) : null}
+      <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} onSignOut={() => logout()} />
       <main className="app">
-        <header className="app-header">
-          <h1>Party Treasure&nbsp;<span className="release-tag">(Alpha)</span></h1>
-          {status === 'authed' ? (
-            <span className="who">
-              {accountURL && email ? (
-                <span className="me">
-                  <a href={accountURL}>{email}</a>
-                  {imp ? <span className="as"> (as {imp.email || `user ${imp.sub}`})</span> : null}
-                </span>
-              ) : null}
-              <button className="link" onClick={() => logout()}>Sign out</button>
-            </span>
-          ) : null}
-        </header>
-
         {error ? <p className="error" role="alert">{error}</p> : null}
         {deleted && !campaign ? (
           <p className="notice" role="status">
@@ -283,15 +267,6 @@ export default function App() {
               />
             ) : (
               <>
-                <CampaignList
-                  parties={listErrors ? games : null}
-                  errors={listErrors || []}
-                  onSelect={select}
-                  onSwitch={switchCampaign}
-                  onCreated={openParty}
-                  onRestored={restoredParty}
-                  selectedId={campaign?.id}
-                />
                 {campaign ? (
                   <TreasureView
                     gameID={campaign.id}
@@ -299,12 +274,15 @@ export default function App() {
                     isGM={!!campaign.am_gm}
                     sub={sub}
                     stub={campaign.stub}
+                    switcher={<CampaignMenu parties={games} current={campaign} onSelect={select} onAll={switchCampaign} />}
                     onLeft={leftParty}
                     linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
                     onLinked={linked}
                     onDeleted={deletedParty}
                   />
-                ) : null}
+                ) : (
+                  <CampaignList parties={listErrors ? games : null} errors={listErrors || []} onSelect={select} onCreated={openParty} onRestored={restoredParty} />
+                )}
               </>
             )}
           </>

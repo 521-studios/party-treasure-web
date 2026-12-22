@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { appLinks, accountLinks } from './links.js'
+
+const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', rulesURL: 'https://rules' }
+
+test('app switcher: the four apps in order, Party Treasure current', () => {
+  const rows = appLinks(urls)
+  assert.deepEqual(rows.map((r) => [r.name, r.tag, r.href]), [
+    ["Let's Roll", null, 'https://lr'],
+    ['Encounter Builder', '(Alpha)', 'https://eb'],
+    ['Party Treasure', '(Alpha)', '/'],
+    ['Rules reference', '(Beta)', 'https://rules'],
+  ])
+  assert.equal(rows.filter((r) => r.current).length, 1)
+})
+
+test("in a Let's Roll game, Let's Roll opens that game; a stub party opens its home", () => {
+  assert.equal(appLinks({ ...urls, campaign: { id: '42', name: 'LotR' } })[0].href, 'https://lr/games/42')
+  assert.equal(appLinks({ ...urls, campaign: { id: '42', name: 'LotR' } })[0].note, 'LotR')
+  assert.equal(appLinks({ ...urls, campaign: { id: '01J', name: 'Stub', stub: true } })[0].href, 'https://lr')
+})
+
+test('apps this build has no URL for are left out', () => {
+  assert.deepEqual(appLinks({ letsRollURL: 'https://lr' }).map((r) => r.name), ["Let's Roll", 'Party Treasure'])
+})
+
+test('account links point at auth-service /account sections, back to here', () => {
+  const rows = accountLinks({ accountBase: 'https://auth', clientId: 'pt', returnTo: 'https://pt/?campaign=1' })
+  const base = 'https://auth/account?client_id=pt&return_to=https%3A%2F%2Fpt%2F%3Fcampaign%3D1'
+  assert.deepEqual(rows.map((r) => r.href), [base, `${base}#security`, `${base}#tokens`])
+  assert.deepEqual(accountLinks({ accountBase: null, clientId: 'pt', returnTo: '/' }), [])
+})

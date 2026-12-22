@@ -27,29 +27,12 @@ body {
 }
 
 .app {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 1rem;
+  padding: 0 20px 40px;
 }
 
 h1,
 h2 {
   color: var(--gold);
-}
-
-.app-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.app-header h1 {
-  font-size: 1.4rem;
-  margin: 0;
 }
 
 /* Release stage after the app name (TEAM.md, Design: brand band). Not in <title>. */
@@ -186,47 +169,11 @@ button.campaign.selected {
   background: color-mix(in srgb, var(--accent) 14%, var(--card));
 }
 
-/* The picked campaign as the page's title, Switch beside it. (fp8h) */
-.campaign-picked {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin-bottom: 1rem;
-}
-.campaign-picked h2 {
-  margin: 0;
-}
-
 .campaign-list {
   list-style: none;
   padding: 0;
   display: grid;
   gap: 0.5rem;
-}
-
-.balances {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  margin-bottom: 1rem;
-}
-
-.balances th,
-.balances td {
-  padding: 0.35rem 0.75rem;
-  text-align: left;
-}
-
-.balances tr + tr th,
-.balances tr + tr td {
-  border-top: 1px solid var(--border);
-}
-
-.balances th {
-  font-weight: 600;
-  color: var(--gold);
 }
 
 .item-list {
@@ -452,31 +399,6 @@ input.coin {
   width: 10rem;
 }
 
-/* GM tools open on demand, so balances and items lead the page. (jy5h) */
-.gm-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  margin-bottom: 1rem;
-}
-.gm-tools details[open] {
-  flex-basis: 100%;
-}
-.gm-tools summary {
-  cursor: pointer;
-  color: var(--accent);
-}
-.gm-tools summary h2 {
-  display: inline;
-  font-size: 1.1rem;
-}
-@media (max-width: 640px), (pointer: coarse) {
-  .gm-tools summary {
-    min-height: 44px;
-    padding: 0.5rem 0;
-  }
-}
-
 /* Impersonation (impersonation.md): fixed, not dismissable, and unlike any app
    content: the only light ground in the app, with a hazard stripe. */
 .impersonating {
@@ -512,43 +434,6 @@ input.coin {
 
 .impersonating strong {
   overflow-wrap: anywhere;
-}
-
-.app-header {
-  flex-wrap: wrap;
-}
-
-.who {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  min-width: 0;
-}
-
-.who button {
-  white-space: nowrap;
-}
-
-.who .me {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.who a {
-  color: var(--fg);
-}
-
-/* While impersonating: whose view this is, beside the GM's own email. */
-.who .as {
-  color: var(--muted);
-}
-
-/* Narrow: the email and Sign out go on their own line under the title. */
-@media (max-width: 480px) {
-  .who {
-    flex-basis: 100%;
-    justify-content: space-between;
-  }
 }
 
 /* Parties with no Let's Roll game (32oq): start, join, roster and invite link. */
@@ -657,4 +542,456 @@ button.danger {
   align-items: center;
   gap: 0.25rem 0.5rem;
   padding: 0.25rem 0;
+}
+
+/* ── Frame (okpe, TEAM.md "Design: common patterns") ───────────────────────
+   The shared orange brand band (app switcher left, account menu right), then a dark
+   title bar (campaign switcher left, actions right), then panels that use the width. */
+.brand-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 20px;
+  background: var(--accent);
+  color: #1a1207;
+}
+.brand-band h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #1a1207;
+}
+/* On the band the tag takes its dark ink at full strength (no opacity: contrast). */
+.brand-band .menu-trigger .release-tag {
+  color: #1a1207;
+}
+.brand-band .menu-trigger {
+  color: #1a1207;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.menu-trigger .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.brand-band .apps .menu-trigger .label {
+  display: inline;
+}
+.brand-band .menu-trigger:focus-visible {
+  outline-color: #1a1207; /* the --accent ring vanishes on the orange band */
+}
+
+.menu {
+  position: relative;
+}
+.menu-heading {
+  margin: 0;
+}
+.menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.25rem 0.5rem;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.menu-trigger .caret {
+  font-size: 0.7em;
+}
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 50;
+  min-width: 18rem;
+  max-width: min(28rem, calc(100vw - 2rem));
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  padding: 0.25rem 0;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.menu-list.right {
+  left: auto;
+  right: 0;
+}
+.menu-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.menu-list li.divided {
+  border-top: 1px solid var(--border);
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+}
+.menu-list a,
+.menu-list li > button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem 1rem 0.4rem 0.75rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  text-decoration: none;
+}
+.menu-list a:hover,
+.menu-list li > button:hover {
+  background: var(--card);
+}
+/* A row's text takes the room; a GM chip sits at the end. */
+.menu-list a > span:not(.check),
+.menu-list li > button > span:not(.check):not(.gm-badge) {
+  flex: 1;
+  min-width: 0;
+}
+.menu-list .check {
+  width: 1rem;
+  flex: none;
+  color: var(--accent);
+}
+.menu-list [aria-current] {
+  font-weight: 700;
+}
+.menu-list .note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.menu-head {
+  margin: 0;
+  padding: 0.5rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.account .email {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #1a1a1a;
+}
+.account-avatar {
+  width: 34px;
+  height: 34px;
+  background: #3b5f86;
+  color: #fff;
+}
+
+.title-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 -20px 20px;
+  padding: 0.75rem 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.title-bar h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.title-bar .menu-trigger {
+  color: var(--gold);
+}
+.title-bar .gm-badge {
+  font-size: 0.75rem;
+}
+.title-bar .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.title-bar .actions button {
+  min-height: 44px;
+  font-weight: 600;
+}
+.title-bar .actions button.primary,
+.title-bar .actions button[aria-expanded='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1207;
+}
+.campaign-menu .menu-list .gm-badge {
+  margin-left: auto;
+}
+/* The sign-in and party-list views have no title bar: give them the gap it would. */
+.app > :first-child:not(.title-bar) {
+  margin-top: 20px;
+}
+
+.action-panel {
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem 1rem;
+  margin-bottom: 20px;
+}
+.action-panel .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.action-panel .panel-head h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+.action-panel .settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 2rem;
+  align-items: start;
+}
+
+/* Panels: one column on phones; roster beside the rest from 900px; roster, pool over
+   trades, history from 1200px; all four side by side from 1900px. */
+.panels {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'roster' 'holdings' 'trades' 'history';
+}
+.roster-panel {
+  grid-area: roster;
+}
+.holdings {
+  grid-area: holdings;
+}
+.trades-panel {
+  grid-area: trades;
+}
+.history-panel {
+  grid-area: history;
+}
+@media (min-width: 900px) {
+  .panels {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    grid-template-areas: 'roster holdings' 'roster trades' 'roster history';
+    grid-template-rows: auto auto 1fr;
+  }
+  .roster-panel {
+    grid-row: 1 / span 3;
+  }
+}
+@media (min-width: 1200px) {
+  .panels {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1.4fr) minmax(300px, 1fr);
+    grid-template-areas: 'roster holdings history' 'roster trades history';
+    grid-template-rows: auto 1fr;
+  }
+  .roster-panel {
+    grid-row: 1 / span 2;
+  }
+  .history-panel {
+    grid-row: 1 / span 2;
+  }
+}
+@media (min-width: 1900px) {
+  .panels {
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(320px, 1fr);
+    grid-template-areas: 'roster holdings trades history';
+    grid-template-rows: auto;
+  }
+  .roster-panel,
+  .history-panel {
+    grid-row: auto;
+  }
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem 1rem;
+  min-width: 0;
+}
+.panel h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.2rem;
+}
+.panel .sub,
+.holders .sub {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.holdings h2 .sub {
+  margin-left: 0.4rem;
+}
+
+.holders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.holders button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.holders button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+}
+.holders .who {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.holders .name {
+  color: var(--gold);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.holders .coins {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+  white-space: normal;
+}
+.avatar.pool {
+  border-radius: 8px;
+  background: var(--gold);
+  font-size: 1.2rem;
+}
+.avatar.hue-0 { background: #8fb8de; }
+.avatar.hue-1 { background: #a8d5a2; }
+.avatar.hue-2 { background: #e3a8c7; }
+.avatar.hue-3 { background: #cfcfcf; }
+.avatar.hue-4 { background: #f2c98b; }
+.avatar.hue-5 { background: #b9aee0; }
+.roster-panel .total {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.6rem 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+.panel .trades h2,
+.panel .history h2 {
+  margin-top: 0;
+}
+
+/* Phones: both bands stay, thinner; the account shows its avatar only; menus open
+   full width with 48px rows. */
+@media (max-width: 640px) {
+  .brand-band {
+    padding: 0.25rem 12px;
+  }
+  .brand-band h1 {
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+  }
+  .account .email {
+    display: none;
+  }
+  .title-bar h2 {
+    font-size: 1.25rem;
+  }
+  .menu {
+    position: static;
+  }
+  .brand-band,
+  .title-bar {
+    position: relative;
+  }
+  .menu-list,
+  .menu-list.right {
+    left: 0;
+    right: 0;
+    top: 100%;
+    max-width: none;
+    border-radius: 0;
+  }
+  .menu-list a,
+  .menu-list li > button {
+    min-height: 48px;
+  }
+}
+
+/* History in its panel: the time in a narrow column, rows ruled. */
+.history-panel .history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history-panel .history-list li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--border);
+}
+.history-panel .history-list li:first-child {
+  border-top: none;
+}
+.history-panel .history-list li > time {
+  font-size: 0.8rem;
+  padding-top: 0.15rem;
+}
+
+/* Party settings: the sections' own headings, a step smaller; details open on demand. */
+.action-panel .settings h2 {
+  font-size: 1.1rem;
+}
+.action-panel summary {
+  cursor: pointer;
+  color: var(--accent);
+  min-height: 44px;
+  padding: 0.5rem 0;
+}
+.action-panel summary h2 {
+  display: inline;
+}
+
+/* The party list fills the width as cards (okpe). */
+.campaign-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.campaign-list .gm-badge {
+  margin-left: 0.5rem;
+}
+.campaign-list button.campaign {
+  min-height: 52px;
 }

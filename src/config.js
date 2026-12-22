@@ -11,6 +11,9 @@ export const config = {
   // the fallback only holds while the issuer is still lets-roll (prod, local dev).
   letsRollURL: env.VITE_LETS_ROLL_URL || env.VITE_OIDC_AUTHORITY,
   clientId: env.VITE_OIDC_CLIENT_ID || 'party-treasure-web',
+  // The other 521 apps, for the app switcher (okpe). Unset (local dev): left out.
+  ebURL: env.VITE_EB_URL,
+  rulesURL: env.VITE_RULES_URL,
   // API is same-origin (CloudFront routes /api/*); '' keeps fetch paths relative.
   apiBase: env.VITE_API_BASE || '',
   // auth-service single sign-on (silent sign-in on load, sign out of every app).

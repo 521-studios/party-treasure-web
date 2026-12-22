@@ -48,6 +48,8 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.staging.521studios.com
           VITE_OIDC_CLIENT_ID: party-treasure-web-staging
           VITE_LETS_ROLL_URL: https://lets-roll.staging.521studios.com
+          VITE_EB_URL: https://encounters.staging.521studios.com
+          VITE_RULES_URL: https://display.pfsrd2.staging.521studios.com
           # auth-service SSO (sso.md).
           VITE_OIDC_SSO: "1"
         run: |
@@ -123,6 +125,8 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.521studios.com
           VITE_OIDC_CLIENT_ID: party-treasure-web-production
           VITE_LETS_ROLL_URL: https://lets-roll.521studios.com
+          VITE_EB_URL: https://encounters.521studios.com
+          VITE_RULES_URL: https://display.pfsrd2.521studios.com
           # auth-service SSO (sso.md). Needs post_logout_redirect_uri
           # https://party-treasure.521studios.com/ registered on this client.
           VITE_OIDC_SSO: "1"
