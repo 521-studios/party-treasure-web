@@ -89,11 +89,20 @@ export function completeLogin() {
 export async function logout() {
   if (config.sso) {
     window.sessionStorage.setItem(SSO_TRIED_KEY, '1') // the session is gone: don't try on the way back
+    window.sessionStorage.setItem(SIGNED_OUT_KEY, '1') // the view we land on says what that ended
     // client_id explicitly: the library drops it whenever it sends id_token_hint.
     return userManager.signoutRedirect({ client_id: config.clientId })
   }
   await userManager.removeUser()
   window.location.assign('/')
+}
+
+// Just back from a sign-out of every 521 app: true once, then cleared (a later visit is a cold one).
+const SIGNED_OUT_KEY = 'pt.sso.signedOut'
+export function takeSignedOut() {
+  const was = window.sessionStorage.getItem(SIGNED_OUT_KEY) === '1'
+  window.sessionStorage.removeItem(SIGNED_OUT_KEY)
+  return was
 }
 
 export async function getUser() {

@@ -6,6 +6,7 @@ import {
   logout,
   completeLogin,
   trySilentLogin,
+  takeSignedOut,
   onUserChange,
   impersonation,
   getImpersonation,
@@ -62,6 +63,7 @@ export default function App() {
   const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
+  const [signedOut, setSignedOut] = useState(false) // landed here from Sign out: say it ended every 521 app
   const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
   const sub = imp ? imp.sub : ownSub
   const booted = useRef(false)
@@ -179,6 +181,7 @@ export default function App() {
         const impEnded = impersonation.takeEnded()
         if (impEnded) setError('The impersonation session has ended.')
         takeJoinLink()
+        if (takeSignedOut()) setSignedOut(true)
         if (window.location.pathname === '/auth/callback') {
           // login() carried the pre-sign-in query through as OIDC state. A silent
           // sign-in with no auth-service session comes back login_required: signed out, not an error.
@@ -255,6 +258,7 @@ export default function App() {
 
         {status === 'signin' ? (
           <div className="signin">
+            {signedOut ? <p className="muted">You’re signed out of every 521 Studios app in this browser.</p> : null}
             <p>{joinToken ? 'Sign in to join the party you were invited to.' : 'Sign in to view your party’s treasure.'}</p>
             <button className="campaign" style={{ maxWidth: '12rem' }} onClick={() => login()}>
               Sign in
