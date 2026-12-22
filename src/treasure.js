@@ -578,3 +578,37 @@ export function withError(errors, id, msg) {
 export function onlyOpen(errors, openIds) {
   return Object.fromEntries(Object.entries(errors).filter(([id]) => openIds.includes(id)))
 }
+
+// The roster panel (okpe): the pool, every character and any other owner holding coins
+// or items, each with its item count (sold ones only when shown). [{ owner, name, coins, count }]
+export function rosterRows(balances, chars, items, showSold = false) {
+  const rows = balanceRows(balances, chars).map((r) => ({ ...r, count: 0 }))
+  for (const it of items || []) {
+    if (it.status === 'sold' && !showSold) continue
+    const owner = it.owner || POOL
+    let row = rows.find((r) => r.owner === owner)
+    if (!row) rows.push((row = { owner, name: ownerName(owner, chars), coins: undefined, count: 0 }))
+    row.count += it.qty || 1
+  }
+  return rows
+}
+
+// Everyone's coins together, per denomination (the party total under the roster).
+export function totalCoins(rows) {
+  const t = {}
+  for (const r of rows) for (const d of DENOMS) if (r.coins?.[d]) t[d] = (t[d] || 0) + r.coins[d]
+  return t
+}
+
+// Up to two initials for an avatar stand-in ("Dungeon Master" → "DM", "frodo" → "FR").
+export function initials(name) {
+  const words = String(name || '?').trim().split(/\s+/)
+  return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase()
+}
+
+// A stable avatar colour (0–5) for a name, so a character keeps its colour.
+export function avatarHue(name) {
+  let h = 0
+  for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % 6
+}

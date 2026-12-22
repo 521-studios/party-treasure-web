@@ -1,6 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  rosterRows,
+  totalCoins,
+  initials,
+  avatarHue,
   rowFacts,
   stackItems,
   replaceItem,
@@ -706,4 +710,34 @@ test('rowFacts: variant level and price, else base; custom value; nothing hidden
   assert.deepEqual(rowFacts({ ref: { game_id: 'S', price_cp: 0 } }, false, { S: noPrice }), ['Lvl 2'])
   assert.deepEqual(rowFacts({ ref: { json: { name: 'Gem', value_cp: 1250 } } }, false, {}), ['12 gp 5 sp'])
   assert.deepEqual(rowFacts({ ...it, masked: true, identified: false }, false, { S: entry }), [])
+})
+
+test('rosterRows: pool, characters and stray owners with item counts (okpe)', () => {
+  const chars = [{ owner: 'CHARACTER#1', name: 'Aragorn' }]
+  const items = [
+    { id: 'a', owner: 'POOL', qty: 3 },
+    { id: 'b' }, // no owner: the pool
+    { id: 'c', owner: 'CHARACTER#1' },
+    { id: 'd', owner: 'CHARACTER#1', status: 'sold' },
+    { id: 'e', owner: 'CHARACTER#9' },
+  ]
+  const rows = rosterRows({ POOL: { gp: 2 } }, chars, items)
+  assert.deepEqual(rows.map((r) => [r.owner, r.name, r.count]), [
+    ['POOL', 'Party pool', 4],
+    ['CHARACTER#1', 'Aragorn', 1],
+    ['CHARACTER#9', 'CHARACTER#9', 1],
+  ])
+  assert.equal(rosterRows({}, chars, items, true)[1].count, 2)
+})
+
+test('totalCoins adds every row per denomination', () => {
+  assert.deepEqual(totalCoins([{ coins: { gp: 2, sp: 1 } }, { coins: { gp: 1, cp: 4 } }, { coins: undefined }]), { gp: 3, sp: 1, cp: 4 })
+})
+
+test('initials and avatar colour', () => {
+  assert.equal(initials('Dungeon Master'), 'DM')
+  assert.equal(initials('frodo'), 'FR')
+  assert.equal(initials(''), '?')
+  assert.equal(avatarHue('Frodo'), avatarHue('Frodo'))
+  assert.ok(avatarHue('Frodo') >= 0 && avatarHue('Frodo') < 6)
 })

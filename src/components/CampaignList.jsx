@@ -3,30 +3,15 @@ import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { ulid } from '../ulid.js'
 import RecentlyDeleted from './RecentlyDeleted.jsx'
+import Menu from './Menu.jsx'
 
 // Every party the signed-in user belongs to: lets-roll campaigns and parties with no
 // Let's Roll game (32oq), merged by App. Unlike the GM-only encounter builder,
 // party treasure is for players AND GMs; am_gm rides along so the treasure view
-// can show GM tools. Once a party is picked, the list collapses to its name with a
-// Switch control, so the treasure leads the page (fp8h). `errors` lists the sources
-// that failed: the other's parties still show.
-export default function CampaignList({ parties, errors, onSelect, onSwitch, onCreated, onRestored, selectedId }) {
+// can show GM tools. Once a party is picked, the title bar's CampaignMenu switches
+// (okpe). `errors` lists the sources that failed: the other's parties still show.
+export default function CampaignList({ parties, errors, onSelect, onCreated, onRestored }) {
   if (parties === null) return <p className="muted">Loading parties…</p>
-
-  const picked = parties.find((g) => g.id === selectedId)
-  if (picked) {
-    return (
-      <div className="campaign-picked">
-        <h2>
-          {picked.name}
-          {picked.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
-        </h2>
-        <button type="button" className="link" onClick={onSwitch} aria-label={`Switch party (current: ${picked.name})`}>
-          Switch <span aria-hidden="true">▾</span>
-        </button>
-      </div>
-    )
-  }
 
   return (
     <section className="campaigns">
@@ -43,7 +28,7 @@ export default function CampaignList({ parties, errors, onSelect, onSwitch, onCr
             <li key={g.id}>
               <button className="campaign" onClick={() => onSelect(g)}>
                 {g.name}
-                {g.am_gm ? <span className="gm-badge" style={{ marginLeft: '0.5rem' }}>GM</span> : null}
+                {g.am_gm ? <span className="gm-badge">GM</span> : null}
               </button>
             </li>
           ))}
@@ -52,6 +37,42 @@ export default function CampaignList({ parties, errors, onSelect, onSwitch, onCr
       <StartParty onCreated={onCreated} />
       {onRestored ? <RecentlyDeleted onRestored={onRestored} /> : null}
     </section>
+  )
+}
+
+// The title bar's campaign name (okpe): it opens the switcher, ✓ on the current party,
+// and the last row goes back to the full list (start a party, recently deleted).
+export function CampaignMenu({ parties, current, onSelect, onAll }) {
+  const gm = (g) => (g.am_gm ? <span className="gm-badge">GM</span> : null)
+  return (
+    <Menu
+      heading="h2"
+      className="campaign-menu"
+      trigger={
+        <>
+          <span className="campaign-name">{current.name}</span>
+          {gm(current)}
+        </>
+      }
+    >
+      <ul>
+        {(parties || []).map((g) => (
+          <li key={g.id}>
+            <button type="button" aria-current={g.id === current.id ? 'true' : undefined} onClick={() => g.id !== current.id && onSelect(g)}>
+              <span className="check" aria-hidden="true">{g.id === current.id ? '✓' : ''}</span>
+              <span>{g.name}</span>
+              {gm(g)}
+            </button>
+          </li>
+        ))}
+        <li className="divided">
+          <button type="button" onClick={onAll}>
+            <span className="check" aria-hidden="true" />
+            <span>All parties: start or restore a party</span>
+          </button>
+        </li>
+      </ul>
+    </Menu>
   )
 }
 

@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { rowFacts, refSource, stackItems, itemLabel, isHidden, balanceText, characters, ownerName, groupItems, balanceRows, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { POOL, rowFacts, refSource, stackItems, itemLabel, isHidden, balanceText, characters, ownerName, rosterRows, totalCoins, initials, avatarHue, myOwners, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -18,15 +18,16 @@ import DeleteParty from './DeleteParty.jsx'
 import FinishLink from './FinishLink.jsx'
 import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
 
-// The party's treasure: balances for the pool and every character
-// (always visible), the GM's Add/Move tools (collapsed), then my items, the pool's,
-// and everyone else's; trades, history and the party rules (set once) last (jy5h).
+// The party's treasure (okpe layout): a title bar (the campaign switcher, then the
+// actions: Add treasure, Move coins, Party settings), then side-by-side panels: the
+// Party roster (everyone's balance beside their name, always visible), what the picked
+// holder has (the pool first), trades and history. Phones stack them in that order.
 // Clicking a name opens its detail (ItemCard) in place. Masking is the API's job — a player's
 // masked-unidentified items arrive with the identity already stripped.
 // A party with no Let's Roll game (stub) keeps its roster in party-treasure-api, with
-// a Roster panel to run it; a lets-roll campaign's comes from lets-roll (32oq). A
-// stub's GM can link it to one of linkGames, their Let's Roll games (onLinked).
-export default function TreasureView({ gameID, name, isGM, sub, stub = false, onLeft, linkGames = [], onLinked, onDeleted }) {
+// a Roster section in Party settings to run it; a lets-roll campaign's comes from
+// lets-roll (32oq). A stub's GM can link it to one of linkGames, their Let's Roll games (onLinked).
+export default function TreasureView({ gameID, name, isGM, sub, stub = false, switcher = null, onLeft, linkGames = [], onLinked, onDeleted }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
   const [former, setFormer] = useState([]) // an adopted party's old characters, for history's names
@@ -42,6 +43,8 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, on
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
   const [frozen, setFrozen] = useState(false) // an unfinished link: writes would only 409 (FinishLink)
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
+  const [holder, setHolder] = useState(null) // whose items the middle panel shows; null: the default
+  const [panel, setPanel] = useState(null) // the open title-bar action: add | move | settings
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
 
@@ -51,6 +54,8 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, on
     setError(null)
     setRosterError(null)
     setOpenID(null)
+    setHolder(null)
+    setPanel(null)
     setRefreshError(null)
     setChars([])
     setFormer([])
@@ -145,11 +150,59 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, on
   refresh.current = onRefresh
   useEffect(() => startPolling(() => refresh.current(), POLL_MS), [])
 
-  if (error) return <p className="error" role="alert">Could not load treasure: {error}</p>
-  if (data === null) return <p className="muted">Loading treasure…</p>
+  const actions = data === null ? [] : [
+    isGM && !frozen ? { key: 'add', text: '+ Add treasure', cls: 'primary' } : null,
+    isGM && !frozen ? { key: 'move', text: 'Move coins' } : null,
+    { key: 'settings', text: '⚙ Party settings' },
+  ].filter(Boolean)
+  const titleBar = (
+    <div className="title-bar">
+      {switcher || <h2>{name}</h2>}
+      <div className="actions">
+        {actions.map((a) => (
+          <button key={a.key} type="button" className={a.cls} aria-expanded={panel === a.key} onClick={() => setPanel((p) => (p === a.key ? null : a.key))}>
+            {a.text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+  // An action's panel, under the title bar. Kept mounted while closed, so a half-filled
+  // form survives and PartyRules still reports the coin rule the balances use.
+  const actionPanel = (key, title, content) => (
+    <section className="action-panel" hidden={panel !== key} aria-label={title}>
+      <div className="panel-head">
+        <h2>{title}</h2>
+        <button type="button" className="link" onClick={() => setPanel(null)}>
+          Close
+        </button>
+      </div>
+      {content}
+    </section>
+  )
+
+  if (error || data === null) {
+    return (
+      <>
+        {titleBar}
+        {error ? <p className="error" role="alert">Could not load treasure: {error}</p> : <p className="muted">Loading treasure…</p>}
+      </>
+    )
+  }
 
   const items = withNames(data.items, names)
-  const groups = groupItems(items, chars, sub, showSold)
+  const rows = rosterRows(data.balances, chars, items, showSold)
+  const mine = new Set(myOwners(chars, sub, false))
+  // By default a player sees their own items first; the GM sees the pool.
+  const fallback = isGM ? POOL : rows.find((r) => mine.has(r.owner))?.owner || POOL
+  const shown = rows.some((r) => r.owner === holder) ? holder : fallback
+  const shownName = rows.find((r) => r.owner === shown)?.name || 'Party pool'
+  const held = items.filter((it) => (it.owner || POOL) === shown && (showSold || it.status !== 'sold'))
+  const pick = (owner) => {
+    setHolder(owner)
+    setOpenID(null)
+  }
+  const rule = coinRule.gameID === gameID ? coinRule.rule : null
   const toggleSold = (on) => {
     setShowSold(on)
     window.history.replaceState(window.history.state, '', withSold(window.location.search, on))
@@ -160,110 +213,121 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, on
     setData((d) => replaceItem(d, updated))
     onRefresh()
   }
-  // Create then open: the first released item opens, on the refreshed list.
+  // Create then open: the first released item opens, in the pool, on the refreshed list.
   const onReleased = (items) => {
+    setHolder(POOL)
     if (items[0]) setOpenID(items[0].id)
     onRefresh()
   }
   const onSold = onItemChange
-  const list = (items, showOwner) => (
-    <ItemList
-      items={items}
-      entries={entries}
-      isGM={isGM}
-      gameID={gameID}
-      chars={chars}
-      showOwner={showOwner}
-      openID={openID}
-      onToggle={toggle}
-      onItemChange={onItemChange}
-      onSold={onSold}
-      onRefresh={onRefresh}
-    />
-  )
 
   return (
-    <section className="treasure">
-      {rosterError ? (
-        <p className="error" role="alert">
-          Could not load the party roster ({rosterError}), so character names and My items are unavailable.
-        </p>
-      ) : null}
-      {namesFailed ? (
-        <p className="error" role="alert">
-          Could not look up the name of {namesFailed} item(s), so they show as Unknown item. Reload to try again.
-        </p>
-      ) : null}
-      {refreshError ? (
-        <p className="error" role="alert">
-          Could not refresh the treasure ({refreshError}). Reload to see current balances.
-        </p>
-      ) : null}
-      <table className="balances">
-        <tbody>
-          {balanceRows(data.balances, chars).map((r) => (
-            <tr key={r.owner}>
-              <th scope="row">{r.name}</th>
-              <td>{balanceText(r.coins, coinRule.gameID === gameID ? coinRule.rule : null)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {stub && !isGM ? (
-        <div className="gm-tools">
-          <Roster key={`roster-${gameID}`} gameID={gameID} isGM={false} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} />
+    <>
+      {titleBar}
+      <section className="treasure">
+        {rosterError ? (
+          <p className="error" role="alert">
+            Could not load the party roster ({rosterError}), so character names are unavailable.
+          </p>
+        ) : null}
+        {namesFailed ? (
+          <p className="error" role="alert">
+            Could not look up the name of {namesFailed} item(s), so they show as Unknown item. Reload to try again.
+          </p>
+        ) : null}
+        {refreshError ? (
+          <p className="error" role="alert">
+            Could not refresh the treasure ({refreshError}). Reload to see current balances.
+          </p>
+        ) : null}
+        {stub ? null : <FinishLink key={`finish-${gameID}`} gameID={gameID} isGM={isGM} onFinished={onRefresh} onFrozen={setFrozen} />}
+
+        {isGM && !frozen ? (
+          <>
+            {actionPanel('add', 'Add treasure', <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} />)}
+            {actionPanel('move', 'Move coins', <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />)}
+          </>
+        ) : null}
+        {actionPanel(
+          'settings',
+          'Party settings',
+          <div className="settings">
+            <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
+            {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM={isGM} chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
+            {isGM && stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
+            {isGM && !frozen && onDeleted ? <DeleteParty key={`delete-${gameID}`} gameID={gameID} name={name} chars={chars} onDeleted={onDeleted} letsRoll={!stub} /> : null}
+          </div>,
+        )}
+
+        <div className="panels">
+          <section className="panel roster-panel" aria-labelledby="roster-h">
+            <h2 id="roster-h">
+              Party <span className="sub">{chars.length} {chars.length === 1 ? 'character' : 'characters'}</span>
+            </h2>
+            <ul className="holders">
+              {rows.map((r) => (
+                <li key={r.owner}>
+                  <button type="button" aria-pressed={r.owner === shown} onClick={() => pick(r.owner)}>
+                    {r.owner === POOL ? (
+                      <span className="avatar pool" aria-hidden="true">¤</span>
+                    ) : (
+                      <span className={`avatar hue-${avatarHue(r.name)}`} aria-hidden="true">{initials(r.name)}</span>
+                    )}
+                    <span className="who">
+                      <span className="name">
+                        {r.name}
+                        {mine.has(r.owner) ? <span className="sub"> (you)</span> : null}
+                      </span>
+                      {r.count ? <span className="sub">{r.count === 1 ? '1 item' : `${r.count} items`}</span> : null}
+                    </span>
+                    <span className="coins">{balanceText(r.coins, rule)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="total">
+              <span>Party total</span> <span>{balanceText(totalCoins(rows), rule)}</span>
+            </p>
+          </section>
+
+          <section className="panel holdings" aria-labelledby="holdings-h">
+            <h2 id="holdings-h">
+              {shownName}{' '}
+              <span className="sub" aria-hidden="true">
+                pick a name in Party to see what they hold
+              </span>
+            </h2>
+            {held.length ? (
+              <ItemList
+                items={held}
+                entries={entries}
+                isGM={isGM}
+                gameID={gameID}
+                chars={chars}
+                showOwner={false}
+                openID={openID}
+                onToggle={toggle}
+                onItemChange={onItemChange}
+                onSold={onSold}
+                onRefresh={onRefresh}
+              />
+            ) : (
+              <p className="empty">{shown === POOL ? 'No treasure in the pool yet.' : `${shownName} holds no items.`}</p>
+            )}
+            <label className="filter">
+              <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
+            </label>
+          </section>
+
+          <div className="panel trades-panel">
+            <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} frozen={frozen} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
+          </div>
+          <div className="panel history-panel">
+            <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={[...chars, ...former]} trades={tradesFor(trades, gameID)} />
+          </div>
         </div>
-      ) : null}
-      {stub ? null : <FinishLink key={`finish-${gameID}`} gameID={gameID} isGM={isGM} onFinished={onRefresh} onFrozen={setFrozen} />}
-      {isGM ? (
-        <div className="gm-tools">
-          {stub ? <Roster key={`roster-${gameID}`} gameID={gameID} isGM chars={chars} ready={rosterReady} failed={!!rosterError} onReload={() => loadRoster(gameID)} onLeft={onLeft} /> : null}
-          {frozen ? null : (
-            <>
-            <details>
-              <summary>
-                <h2>Add treasure</h2>
-              </summary>
-              <AddTreasure key={`add-${gameID}`} gameID={gameID} onReleased={onReleased} onRefresh={onRefresh} />
-            </details>
-            <details>
-              <summary>
-                <h2>Move coins</h2>
-              </summary>
-              <MoveCoins key={`moves-${gameID}`} gameID={gameID} chars={chars} onRefresh={onRefresh} />
-            </details>
-            </>
-          )}
-          {stub && onLinked ? <LinkGame key={`link-${gameID}`} gameID={gameID} games={linkGames} chars={chars} rosterReady={rosterReady && !rosterError} onLinked={onLinked} /> : null}
-          {!frozen && onDeleted ? <DeleteParty key={`delete-${gameID}`} gameID={gameID} name={name} chars={chars} onDeleted={onDeleted} letsRoll={!stub} /> : null}
-        </div>
-      ) : null}
-
-      <label className="filter">
-        <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
-      </label>
-
-      {groups.mine.length ? (
-        <>
-          <h2>My items</h2>
-          {list(groups.mine, groups.mineShowsOwner)}
-        </>
-      ) : null}
-
-      <h2>Party pool</h2>
-      {groups.pool.length ? list(groups.pool, false) : <p className="empty">No treasure in the pool yet.</p>}
-
-      {groups.others.length ? (
-        <>
-          <h2>Held by others</h2>
-          {list(groups.others, true)}
-        </>
-      ) : null}
-
-      <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} frozen={frozen} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
-      <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={[...chars, ...former]} trades={tradesFor(trades, gameID)} />
-      <PartyRules key={`rules-${gameID}`} gameID={gameID} isGM={isGM} onSettings={(st) => current.current === gameID && setCoinRule({ gameID, rule: st.coin_rule })} />
-    </section>
+      </section>
+    </>
   )
 }
 
