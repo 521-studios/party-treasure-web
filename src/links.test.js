@@ -23,6 +23,7 @@ test("in a Let's Roll game, Let's Roll opens that game; a stub party opens its h
 
 test('apps this build has no URL for are left out', () => {
   assert.deepEqual(appLinks({ letsRollURL: 'https://lr' }).map((r) => r.name), ["Let's Roll", 'Party Treasure'])
+  assert.deepEqual(appLinks({ campaign: { id: '42', name: 'LotR' } }).map((r) => r.name), ['Party Treasure'])
 })
 
 test('account links point at auth-service /account sections, back to here', () => {

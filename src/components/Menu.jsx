@@ -12,16 +12,21 @@ export default function Menu({ label, trigger, heading: Heading, className = '',
   useEffect(() => {
     if (!open) return
     const onDown = (e) => root.current && !root.current.contains(e.target) && setOpen(false)
+    // Tabbing out closes it too, so two menus are never open at once.
+    const onFocusOut = (e) => e.relatedTarget && root.current && !root.current.contains(e.relatedTarget) && setOpen(false)
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       setOpen(false)
       button.current?.focus()
     }
+    const el = root.current
     document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
+    el.addEventListener('keydown', onKey)
+    el.addEventListener('focusout', onFocusOut)
     return () => {
       document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
+      el.removeEventListener('keydown', onKey)
+      el.removeEventListener('focusout', onFocusOut)
     }
   }, [open])
   const btn = (
@@ -34,8 +39,16 @@ export default function Menu({ label, trigger, heading: Heading, className = '',
     <div className={`menu ${className}`} ref={root}>
       {Heading ? <Heading className="menu-heading">{btn}</Heading> : btn}
       {open ? (
-        // A pick (any link or button inside) closes the menu.
-        <div className={`menu-list ${align}`} onClick={(e) => e.target.closest('a, button') && setOpen(false)}>
+        // A pick (any link or button inside) closes the menu; a button pick keeps focus on the trigger.
+        <div
+          className={`menu-list ${align}`}
+          onClick={(e) => {
+            const picked = e.target.closest('a, button')
+            if (!picked) return
+            setOpen(false)
+            if (picked.tagName === 'BUTTON') button.current?.focus()
+          }}
+        >
           {children}
         </div>
       ) : null}

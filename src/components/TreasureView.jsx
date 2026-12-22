@@ -43,7 +43,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
   const [frozen, setFrozen] = useState(false) // an unfinished link: writes would only 409 (FinishLink)
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
-  const [holder, setHolder] = useState(POOL) // whose items the middle panel shows
+  const [holder, setHolder] = useState(null) // whose items the middle panel shows; null: the default
   const [panel, setPanel] = useState(null) // the open title-bar action: add | move | settings
   const current = useRef(gameID) // the campaign on screen, for late refresh responses
   current.current = gameID
@@ -54,7 +54,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
     setError(null)
     setRosterError(null)
     setOpenID(null)
-    setHolder(POOL)
+    setHolder(null)
     setPanel(null)
     setRefreshError(null)
     setChars([])
@@ -150,7 +150,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   refresh.current = onRefresh
   useEffect(() => startPolling(() => refresh.current(), POLL_MS), [])
 
-  const actions = [
+  const actions = data === null ? [] : [
     isGM && !frozen ? { key: 'add', text: '+ Add treasure', cls: 'primary' } : null,
     isGM && !frozen ? { key: 'move', text: 'Move coins' } : null,
     { key: 'settings', text: '⚙ Party settings' },
@@ -192,10 +192,16 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
 
   const items = withNames(data.items, names)
   const rows = rosterRows(data.balances, chars, items, showSold)
-  const shown = rows.some((r) => r.owner === holder) ? holder : POOL
+  const mine = new Set(myOwners(chars, sub, false))
+  // By default a player sees their own items first; the GM sees the pool.
+  const fallback = isGM ? POOL : rows.find((r) => mine.has(r.owner))?.owner || POOL
+  const shown = rows.some((r) => r.owner === holder) ? holder : fallback
   const shownName = rows.find((r) => r.owner === shown)?.name || 'Party pool'
   const held = items.filter((it) => (it.owner || POOL) === shown && (showSold || it.status !== 'sold'))
-  const mine = new Set(myOwners(chars, sub, false))
+  const pick = (owner) => {
+    setHolder(owner)
+    setOpenID(null)
+  }
   const rule = coinRule.gameID === gameID ? coinRule.rule : null
   const toggleSold = (on) => {
     setShowSold(on)
@@ -261,7 +267,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
             <ul className="holders">
               {rows.map((r) => (
                 <li key={r.owner}>
-                  <button type="button" aria-pressed={r.owner === shown} onClick={() => setHolder(r.owner)}>
+                  <button type="button" aria-pressed={r.owner === shown} onClick={() => pick(r.owner)}>
                     {r.owner === POOL ? (
                       <span className="avatar pool" aria-hidden="true">¤</span>
                     ) : (
@@ -286,7 +292,10 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
 
           <section className="panel holdings" aria-labelledby="holdings-h">
             <h2 id="holdings-h">
-              {shownName} <span className="sub">pick a name in Party to see what they hold</span>
+              {shownName}{' '}
+              <span className="sub" aria-hidden="true">
+                pick a name in Party to see what they hold
+              </span>
             </h2>
             {held.length ? (
               <ItemList
