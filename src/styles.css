@@ -52,6 +52,15 @@ h2 {
   margin: 0;
 }
 
+/* Release stage after the app name (TEAM.md, Design: brand band). Not in <title>. */
+.release-tag {
+  font-size: max(12px, 0.6em);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--muted); /* #999 on --bg: 6.6:1 */
+}
+
 .gm-badge {
   font-size: 0.75rem;
   font-weight: 700;
