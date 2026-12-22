@@ -6,6 +6,7 @@ import {
   logout,
   completeLogin,
   trySilentLogin,
+  checkSession,
   takeSignedOut,
   onUserChange,
   impersonation,
@@ -196,6 +197,8 @@ export default function App() {
           window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
           setCampaignId(back)
         }
+        // A stored session: refresh it now, so a sign-out in another 521 app shows at once (xhiy).
+        await checkSession()
         // Not when there's a notice to show: the redirect would lose it.
         if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()

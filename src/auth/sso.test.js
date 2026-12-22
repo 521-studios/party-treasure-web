@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SSO_TRIED_KEY, shouldTrySilent, isNoSession, isSessionEnded } from './sso.js'
+import { SSO_TRIED_KEY, shouldTrySilent, isNoSession, isSessionEnded, createSessionCheck } from './sso.js'
 
 const store = (v) => ({ getItem: (k) => (k === SSO_TRIED_KEY ? v : null) })
 const base = { enabled: true, signedIn: false, path: '/', storage: store(null) }
@@ -27,4 +27,76 @@ test('only invalid_grant on refresh means the session ended', () => {
   assert.equal(isSessionEnded({ error: 'invalid_grant' }), true)
   assert.equal(isSessionEnded({ error: 'invalid_request' }), false)
   assert.equal(isSessionEnded(new Error('timeout')), false)
+})
+
+// createSessionCheck (bd xhiy): a fake user store and a real in-process lock.
+function harness({ expiresIn = 60, refreshError = null } = {}) {
+  let t = 1_000_000_000_000
+  const s = { user: { expires_at: t / 1000 + expiresIn, refresh_token: 'r' }, refreshes: 0, removed: 0, fresh: 0, retries: 0 }
+  let chain = Promise.resolve()
+  const lock = (fn) => (chain = chain.then(fn, fn)) // navigator.locks: one holder at a time
+  s.check = createSessionCheck({
+    getUser: async () => s.user,
+    refresh: async () => {
+      s.refreshes++
+      await new Promise((r) => setTimeout(r, 5)) // one token round trip
+      if (refreshError) throw refreshError
+      s.user = { expires_at: t / 1000 + 15 * 60, refresh_token: 'r2' }
+    },
+    removeUser: async () => { s.removed++; s.user = null },
+    fresh: () => { s.fresh++ },
+    retry: () => { s.retries++ },
+    lock,
+    now: () => t,
+  })
+  s.advance = (ms) => { t += ms }
+  return s
+}
+
+test('two tabs checking at once make one token request', async () => {
+  const s = harness()
+  await Promise.all([s.check(), s.check()])
+  assert.equal(s.refreshes, 1)
+  assert.equal(s.fresh, 1) // the second adopts the first's tokens
+  assert.equal(s.removed, 0)
+})
+
+test('invalid_grant signs out; other errors keep the user and retry', async () => {
+  const ended = harness({ refreshError: { error: 'invalid_grant' } })
+  await ended.check()
+  assert.equal(ended.removed, 1)
+  assert.equal(ended.user, null)
+  assert.equal(ended.retries, 0)
+  for (const err of [new TypeError('Failed to fetch'), { error: 'server_error' }]) {
+    const s = harness({ refreshError: err })
+    await s.check()
+    assert.equal(s.removed, 0)
+    assert.ok(s.user)
+    assert.equal(s.retries, 1)
+  }
+})
+
+test('a check within 5 s of a refresh makes no request; after that it refreshes', async () => {
+  const s = harness()
+  await s.check()
+  s.advance(4_000)
+  await s.check()
+  assert.equal(s.refreshes, 1)
+  s.advance(2_000)
+  await s.check()
+  assert.equal(s.refreshes, 2)
+})
+
+test('no stored user: nothing to refresh', async () => {
+  const s = harness()
+  s.user = null
+  await s.check()
+  assert.equal(s.refreshes + s.removed + s.fresh, 0)
+})
+
+test('a user with no refresh token is never refreshed (no iframe fallback)', async () => {
+  const s = harness()
+  delete s.user.refresh_token
+  await s.check()
+  assert.equal(s.refreshes + s.removed + s.retries, 0)
 })
