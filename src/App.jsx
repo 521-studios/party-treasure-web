@@ -230,7 +230,7 @@ export default function App() {
       ) : null}
       <main className="app">
         <header className="app-header">
-          <h1>Party Treasure</h1>
+          <h1>Party Treasure&nbsp;<span className="release-tag">(Alpha)</span></h1>
           {status === 'authed' ? (
             <span className="who">
               {accountURL && email ? (
