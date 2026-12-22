@@ -13,4 +13,7 @@ export const config = {
   clientId: env.VITE_OIDC_CLIENT_ID || 'party-treasure-web',
   // API is same-origin (CloudFront routes /api/*); '' keeps fetch paths relative.
   apiBase: env.VITE_API_BASE || '',
+  // auth-service single sign-on (silent sign-in on load, sign out of every app).
+  // On only where the issuer's auth-service has it (sso.md); off until then.
+  sso: env.VITE_OIDC_SSO === '1',
 }
