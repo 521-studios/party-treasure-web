@@ -926,6 +926,17 @@ button.danger {
   .account .email {
     display: none;
   }
+  /* The sell price row stays on one line in a phone-width panel: sp/cp carry one
+     digit, so they shrink first. (lh7t) */
+  .sell-form .sell-price {
+    gap: 0.25rem;
+  }
+  .sell-form .sell-price input.coin {
+    width: 2.75em;
+  }
+  .sell-form .sell-price label:first-of-type input.coin {
+    width: 5em;
+  }
   /* The facts take their own line, so the name gets the row's full width. */
   .item-head {
     flex-wrap: wrap;
