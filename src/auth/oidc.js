@@ -33,9 +33,16 @@ const userManager = new UserManager({
 })
 
 // Signed out from any 521 app ends the SSO session, and our refresh token with it.
+// Sign out only if the stored refresh token is still the one this tab used: another
+// tab may have just rotated it, and its new tokens must survive our failed refresh.
 if (config.sso) {
-  userManager.events.addSilentRenewError((e) => {
-    if (isSessionEnded(e)) userManager.removeUser()
+  let ownRefresh = null
+  userManager.getUser().then((u) => { ownRefresh = u?.refresh_token ?? null })
+  userManager.events.addUserLoaded((u) => { ownRefresh = u.refresh_token ?? null })
+  userManager.events.addSilentRenewError(async (e) => {
+    if (!isSessionEnded(e)) return
+    const stored = await userManager.getUser()
+    if (!stored || stored.refresh_token === ownRefresh) await userManager.removeUser()
   })
 }
 
@@ -82,7 +89,8 @@ export function completeLogin() {
 export async function logout() {
   if (config.sso) {
     window.sessionStorage.setItem(SSO_TRIED_KEY, '1') // the session is gone: don't try on the way back
-    return userManager.signoutRedirect()
+    // client_id explicitly: the library drops it whenever it sends id_token_hint.
+    return userManager.signoutRedirect({ client_id: config.clientId })
   }
   await userManager.removeUser()
   window.location.assign('/')

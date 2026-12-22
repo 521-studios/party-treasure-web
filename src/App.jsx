@@ -176,7 +176,8 @@ export default function App() {
         // Back from /account with an impersonation ticket: keep it, drop it from the URL.
         const rest = impersonation.take(window.location.hash)
         if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
-        if (impersonation.takeEnded()) setError('The impersonation session has ended.')
+        const impEnded = impersonation.takeEnded()
+        if (impEnded) setError('The impersonation session has ended.')
         takeJoinLink()
         if (window.location.pathname === '/auth/callback') {
           // login() carried the pre-sign-in query through as OIDC state. A silent
@@ -192,7 +193,8 @@ export default function App() {
           window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
           setCampaignId(back)
         }
-        if (await trySilentLogin()) return // redirecting to auth-service
+        // Not when there's a notice to show: the redirect would lose it.
+        if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()
         setOwnSub(user?.profile?.sub ?? null)
         if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})
