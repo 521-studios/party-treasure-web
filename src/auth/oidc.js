@@ -7,7 +7,7 @@
 // to the API is `user.access_token`, not the id_token. Access tokens expire in
 // 15 min and refresh tokens are issued, so checkSession() keeps a working
 // session across a long sitting.
-import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
+import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
 import { SSO_TRIED_KEY, createSessionCheck, shouldTrySilent } from './sso.js'
@@ -38,11 +38,18 @@ const userManager = new UserManager({
 const userKey = `oidc.user:${config.authority}:${config.clientId}`
 // No Web Locks (very old browsers): run unlocked, as before.
 const lock = (fn) => (navigator.locks ? navigator.locks.request('oidc-refresh', fn) : fn())
+// The stored user, read without userManager.getUser(): that arms the library's expiry timer,
+// which on an expired token fires in 1 s and shows signed out mid-refresh.
+const readUser = () => {
+  const s = window.localStorage.getItem(userKey)
+  return s ? User.fromStorageString(s) : null
+}
 export const checkSession = createSessionCheck({
-  getUser: () => userManager.getUser(),
+  getUser: async () => readUser(),
   refresh: () => userManager.signinSilent(), // the refresh_token grant: one POST, no iframe or redirect
   removeUser: () => userManager.removeUser(),
   fresh: (u) => userManager.events.load(u), // another tab's tokens: move this tab's expiry timer to them
+  retry: () => scheduleRetry(),
   lock,
 })
 
@@ -51,16 +58,28 @@ function scheduleRefresh(u) {
   clearTimeout(timer)
   if (u?.expires_at) timer = setTimeout(checkSession, Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
 }
-userManager.events.addUserLoaded(scheduleRefresh)
+// A refresh that failed but didn't end the session (offline, 5xx): retry, backing off
+// 30 s, 1 min, 2 min … up to 5 min. A refresh that lands resets it.
+let backoff = 30_000
+function scheduleRetry() {
+  console.warn(`token refresh failed; retrying in ${backoff / 1000} s`)
+  clearTimeout(timer)
+  timer = setTimeout(checkSession, backoff)
+  backoff = Math.min(backoff * 2, 5 * 60_000)
+}
+userManager.events.addUserLoaded((u) => {
+  backoff = 30_000
+  scheduleRefresh(u)
+})
 userManager.events.addUserUnloaded(() => clearTimeout(timer))
-userManager.getUser().then(scheduleRefresh)
+scheduleRefresh(readUser())
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') checkSession()
 })
 // Another tab refreshed or signed out: follow it.
 window.addEventListener('storage', async (e) => {
   if (e.key !== userKey && e.key !== null) return // null: storage cleared
-  const u = await userManager.getUser()
+  const u = readUser()
   if (u) userManager.events.load(u)
   else userManager.removeUser()
 })
@@ -70,13 +89,19 @@ export function onUserChange(cb) {
   // unsubscribes (oidc-client-ts removes listeners by identity).
   const onLoaded = (u) => cb(u)
   const onGone = () => cb(null)
+  // Expired (e.g. a tab waking from sleep): refresh first; signed out only if that didn't land.
+  const onExpired = async () => {
+    await checkSession()
+    const u = readUser()
+    if (!u || u.expired) cb(null)
+  }
   userManager.events.addUserLoaded(onLoaded)
   userManager.events.addUserUnloaded(onGone)
-  userManager.events.addAccessTokenExpired(onGone)
+  userManager.events.addAccessTokenExpired(onExpired)
   return () => {
     userManager.events.removeUserLoaded(onLoaded)
     userManager.events.removeUserUnloaded(onGone)
-    userManager.events.removeAccessTokenExpired(onGone)
+    userManager.events.removeAccessTokenExpired(onExpired)
   }
 }
 
