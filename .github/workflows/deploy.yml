@@ -48,7 +48,7 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.staging.521studios.com
           VITE_OIDC_CLIENT_ID: party-treasure-web-staging
           VITE_LETS_ROLL_URL: https://lets-roll.staging.521studios.com
-          # auth-service SSO (sso.md). Prod turns it on once its auth-service has it.
+          # auth-service SSO (sso.md).
           VITE_OIDC_SSO: "1"
         run: |
           # npm pins the public pfsrd2-display git dep as git+ssh; CI has no ssh
@@ -123,6 +123,9 @@ jobs:
           VITE_OIDC_AUTHORITY: https://auth.521studios.com
           VITE_OIDC_CLIENT_ID: party-treasure-web-production
           VITE_LETS_ROLL_URL: https://lets-roll.521studios.com
+          # auth-service SSO (sso.md). Needs post_logout_redirect_uri
+          # https://party-treasure.521studios.com/ registered on this client.
+          VITE_OIDC_SSO: "1"
         run: |
           # npm pins the public pfsrd2-display git dep as git+ssh; CI has no ssh
           # key, so rewrite to https (public repo, no token needed).
