@@ -5,12 +5,14 @@ import {
   login,
   logout,
   completeLogin,
+  trySilentLogin,
   onUserChange,
   impersonation,
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
 } from './auth/oidc.js'
+import { isNoSession } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import CampaignList from './components/CampaignList.jsx'
@@ -177,11 +179,20 @@ export default function App() {
         if (impersonation.takeEnded()) setError('The impersonation session has ended.')
         takeJoinLink()
         if (window.location.pathname === '/auth/callback') {
-          // login() carried the pre-sign-in query through as OIDC state.
-          const back = campaignParam((await completeLogin())?.state)
+          // login() carried the pre-sign-in query through as OIDC state. A silent
+          // sign-in with no auth-service session comes back login_required: signed out, not an error.
+          let state
+          try {
+            state = (await completeLogin())?.state
+          } catch (e) {
+            if (!isNoSession(e)) throw e
+            state = e.state
+          }
+          const back = campaignParam(state)
           window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
           setCampaignId(back)
         }
+        if (await trySilentLogin()) return // redirecting to auth-service
         const user = await getUser()
         setOwnSub(user?.profile?.sub ?? null)
         if (user && accountURL) userinfoEmail(user.access_token).then(setEmail, () => {})

@@ -10,6 +10,7 @@
 import { UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
+import { SSO_TRIED_KEY, isSessionEnded, shouldTrySilent } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -28,7 +29,15 @@ const userManager = new UserManager({
   scope: 'openid',
   automaticSilentRenew: true, // uses the refresh token (15-min access token)
   userStore: new WebStorageStateStore({ store: window.localStorage }),
+  post_logout_redirect_uri: `${window.location.origin}/`,
 })
+
+// Signed out from any 521 app ends the SSO session, and our refresh token with it.
+if (config.sso) {
+  userManager.events.addSilentRenewError((e) => {
+    if (isSessionEnded(e)) userManager.removeUser()
+  })
+}
 
 export function onUserChange(cb) {
   // Keep the exact handler references so the returned cleanup actually
@@ -51,13 +60,30 @@ export function login() {
   return userManager.signinRedirect({ state: window.location.search })
 }
 
+// On load with no one signed in: a top-level prompt=none redirect, once per tab.
+// With an auth-service session it comes back signed in; without one, with
+// login_required, which the callback turns into the signed-out view (sso.md).
+// Resolves false when it didn't redirect.
+export async function trySilentLogin() {
+  if (!shouldTrySilent({ enabled: config.sso, signedIn: Boolean(await getUser()), path: window.location.pathname, storage: window.sessionStorage })) return false
+  window.sessionStorage.setItem(SSO_TRIED_KEY, '1')
+  await userManager.signinRedirect({ prompt: 'none', state: window.location.search })
+  return true
+}
+
 // Called on /auth/callback: exchanges the code (+ PKCE verifier) for tokens.
 export function completeLogin() {
   return userManager.signinRedirectCallback()
 }
 
-// Local logout: clear the SPA session and return home.
+// Sign out. With SSO, of every 521 app in this browser (Devon's choice, sso.md):
+// clear our tokens, then auth-service's end_session with our ID token as the hint,
+// back to '/'. Without it, only this app.
 export async function logout() {
+  if (config.sso) {
+    window.sessionStorage.setItem(SSO_TRIED_KEY, '1') // the session is gone: don't try on the way back
+    return userManager.signoutRedirect()
+  }
   await userManager.removeUser()
   window.location.assign('/')
 }
