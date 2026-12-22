@@ -926,6 +926,15 @@ button.danger {
   .account .email {
     display: none;
   }
+  /* The facts take their own line, so the name gets the row's full width. */
+  .item-head {
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+  .item-row .meta {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
   .title-bar h2 {
     font-size: 1.25rem;
   }
