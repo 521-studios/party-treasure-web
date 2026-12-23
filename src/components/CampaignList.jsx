@@ -4,6 +4,7 @@ import { party } from '../api/party.js'
 import { ulid } from '../ulid.js'
 import RecentlyDeleted from './RecentlyDeleted.jsx'
 import Menu from './Menu.jsx'
+import { titleRef } from '../sticky.js'
 
 // Every party the signed-in user belongs to: lets-roll campaigns and parties with no
 // Let's Roll game (32oq), merged by App. Unlike the GM-only encounter builder,
@@ -14,29 +15,33 @@ export default function CampaignList({ parties, errors, onSelect, onCreated, onR
   if (parties === null) return <p className="muted">Loading parties…</p>
 
   return (
-    <section className="campaigns">
-      {errors.length ? <p className="error" role="alert">Could not load {errors.join('; ')}.</p> : null}
-      <h2>Your parties</h2>
-      {parties.length === 0 ? (
-        <p className="empty">
-          You’re not in any parties yet. Start one below, or open the invite link your GM sent you. Let’s Roll
-          campaigns you play in show up here too.
-        </p>
-      ) : (
-        <ul className="campaign-list">
-          {parties.map((g) => (
-            <li key={g.id}>
-              <button className="campaign" onClick={() => onSelect(g)}>
-                {g.name}
-                {g.am_gm ? <span className="gm-badge">GM</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <StartParty onCreated={onCreated} />
-      {onRestored ? <RecentlyDeleted onRestored={onRestored} /> : null}
-    </section>
+    <>
+      <div className="title-bar" ref={titleRef}>
+        <h2>Your parties</h2>
+      </div>
+      <section className="campaigns">
+        {errors.length ? <p className="error" role="alert">Could not load {errors.join('; ')}.</p> : null}
+        {parties.length === 0 ? (
+          <p className="empty">
+            You’re not in any parties yet. Start one below, or open the invite link your GM sent you. Let’s Roll
+            campaigns you play in show up here too.
+          </p>
+        ) : (
+          <ul className="campaign-list">
+            {parties.map((g) => (
+              <li key={g.id}>
+                <button className="campaign" onClick={() => onSelect(g)}>
+                  {g.name}
+                  {g.am_gm ? <span className="gm-badge">GM</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <StartParty onCreated={onCreated} />
+        {onRestored ? <RecentlyDeleted onRestored={onRestored} /> : null}
+      </section>
+    </>
   )
 }
 

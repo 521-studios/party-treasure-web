@@ -9,6 +9,7 @@ import {
   stackItems,
   replaceItem,
   itemLabel,
+  matchesQuery,
   ownerOptions,
   ledgerRows,
   tradesFor,
@@ -740,4 +741,11 @@ test('initials and avatar colour', () => {
   assert.equal(initials(''), '?')
   assert.equal(avatarHue('Frodo'), avatarHue('Frodo'))
   assert.ok(avatarHue('Frodo') >= 0 && avatarHue('Frodo') < 6)
+})
+
+test('matchesQuery matches the shown label, any case', () => {
+  assert.equal(matchesQuery({ name: 'Healing Potion (Minor)' }, '  potion '), true)
+  assert.equal(matchesQuery({ name: 'Dagger' }, 'potion'), false)
+  assert.equal(matchesQuery({ name: 'Dagger' }, ''), true)
+  assert.equal(matchesQuery({ mask_label: 'a sword' }, 'sword'), true)
 })

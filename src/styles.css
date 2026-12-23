@@ -402,9 +402,6 @@ input.coin {
 /* Impersonation (impersonation.md): fixed, not dismissable, and unlike any app
    content: the only light ground in the app, with a hazard stripe. */
 .impersonating {
-  position: sticky;
-  top: 0;
-  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -546,7 +543,41 @@ button.danger {
 
 /* ── Frame (okpe, TEAM.md "Design: common patterns") ───────────────────────
    The shared orange brand band (app switcher left, account menu right), then a dark
-   title bar (campaign switcher left, actions right), then panels that use the width. */
+   title bar (campaign switcher left, actions right), then panels that use the width.
+   Headers stay put (0v69): the band (with any impersonation bar) and the title bar
+   stick at every width, and a list's filter bar sticks under them. sticky.js keeps
+   --head-h and --title-h at their heights. */
+.sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.title-bar {
+  position: sticky;
+  top: var(--head-h, 0px);
+  z-index: 30;
+}
+.list-filter {
+  position: sticky;
+  top: calc(var(--head-h, 0px) + var(--title-h, 0px));
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  /* The gap under the bar is its own padding, so rows slide under it unseen. */
+  margin: 0 -1rem 0.2rem;
+  padding: 0.4rem 1rem 0.8rem;
+  background: var(--panel);
+}
+.list-filter input[type='search'] {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+/* A focused or scrolled-to control never lands under the stuck bars. */
+html {
+  scroll-padding-top: calc(var(--head-h, 0px) + var(--title-h, 0px) + var(--filter-h, 0px) + 0.5rem);
+}
 .brand-band {
   display: flex;
   align-items: center;
@@ -606,6 +637,9 @@ button.danger {
   font-size: 0.7em;
 }
 .menu-list {
+  /* Inside a sticky bar the page can't scroll to a long menu's end, so it scrolls. */
+  max-height: calc(100vh - var(--head-h, 0px) - var(--title-h, 0px) - 1rem);
+  overflow-y: auto;
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
@@ -949,11 +983,23 @@ button.danger {
   .title-bar h2 {
     font-size: 1.25rem;
   }
+  .title-bar {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    row-gap: 0.4rem;
+  }
+  .title-bar .action-text {
+    display: none;
+  }
+  .title-bar .actions button {
+    min-width: 44px;
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+  }
   .menu {
     position: static;
   }
-  .brand-band,
-  .title-bar {
+  .brand-band {
     position: relative;
   }
   .menu-list,

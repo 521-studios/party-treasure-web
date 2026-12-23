@@ -19,6 +19,7 @@ import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import CampaignList, { CampaignMenu } from './components/CampaignList.jsx'
 import BrandBand from './components/BrandBand.jsx'
+import { headRef } from './sticky.js'
 import TreasureView from './components/TreasureView.jsx'
 import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
@@ -221,15 +222,17 @@ export default function App() {
 
   return (
     <>
-      {imp ? (
-        <div className="impersonating" role="status">
-          <span>
-            Viewing as <strong>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
-          </span>
-          <button onClick={stopImpersonation}>Stop</button>
-        </div>
-      ) : null}
-      <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} onSignOut={() => logout()} />
+      <div className="sticky-head" ref={headRef}>
+        {imp ? (
+          <div className="impersonating" role="status">
+            <span>
+              Viewing as <strong>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
+            </span>
+            <button onClick={stopImpersonation}>Stop</button>
+          </div>
+        ) : null}
+        <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} onSignOut={() => logout()} />
+      </div>
       <main className="app">
         {error ? <p className="error" role="alert">{error}</p> : null}
         {deleted && !campaign ? (
