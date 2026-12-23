@@ -5,7 +5,7 @@ import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
 import { soldParam, withSold } from '../url.js'
-import { POOL, rowFacts, refSource, stackItems, itemLabel, isHidden, balanceText, characters, ownerName, rosterRows, totalCoins, initials, avatarHue, myOwners, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
+import { POOL, rowFacts, refSource, stackItems, itemLabel, matchesQuery, isHidden, balanceText, characters, ownerName, rosterRows, totalCoins, initials, avatarHue, myOwners, replaceItem, nameLookups, withNames, resolveNames, tradesFor } from '../treasure.js'
 import ItemDetail from './ItemDetail.jsx'
 import MoveCoins from './MoveCoins.jsx'
 import AddTreasure from './AddTreasure.jsx'
@@ -17,6 +17,7 @@ import LinkGame from './LinkGame.jsx'
 import DeleteParty from './DeleteParty.jsx'
 import FinishLink from './FinishLink.jsx'
 import { stubCharacters, gameRoster, notAdopted } from '../parties.js'
+import { titleRef } from '../sticky.js'
 
 // The party's treasure (okpe layout): a title bar (the campaign switcher, then the
 // actions: Add treasure, Move coins, Party settings), then side-by-side panels: the
@@ -42,6 +43,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   const [coinRule, setCoinRule] = useState({ gameID, rule: null }) // from PartyRules' settings
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
   const [frozen, setFrozen] = useState(false) // an unfinished link: writes would only 409 (FinishLink)
+  const [query, setQuery] = useState('') // the holder list's name filter
   const [showSold, setShowSold] = useState(() => soldParam(window.location.search))
   const [holder, setHolder] = useState(null) // whose items the middle panel shows; null: the default
   const [panel, setPanel] = useState(null) // the open title-bar action: add | move | settings
@@ -153,14 +155,15 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   const actions = data === null ? [] : [
     isGM && !frozen ? { key: 'add', text: '+ Add treasure', cls: 'primary' } : null,
     isGM && !frozen ? { key: 'move', text: 'Move coins' } : null,
-    { key: 'settings', text: '⚙ Party settings' },
+    // On phones only the ⚙ shows, so the sticky title bar keeps to one row of actions (0v69).
+    { key: 'settings', label: 'Party settings', text: <><span aria-hidden="true">⚙</span><span className="action-text"> Party settings</span></> },
   ].filter(Boolean)
   const titleBar = (
-    <div className="title-bar">
+    <div className="title-bar" ref={titleRef}>
       {switcher || <h2>{name}</h2>}
       <div className="actions">
         {actions.map((a) => (
-          <button key={a.key} type="button" className={a.cls} aria-expanded={panel === a.key} onClick={() => setPanel((p) => (p === a.key ? null : a.key))}>
+          <button key={a.key} type="button" className={a.cls} aria-label={a.label} aria-expanded={panel === a.key} onClick={() => setPanel((p) => (p === a.key ? null : a.key))}>
             {a.text}
           </button>
         ))}
@@ -197,10 +200,13 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   const fallback = isGM ? POOL : rows.find((r) => mine.has(r.owner))?.owner || POOL
   const shown = rows.some((r) => r.owner === holder) ? holder : fallback
   const shownName = rows.find((r) => r.owner === shown)?.name || 'Party pool'
-  const held = items.filter((it) => (it.owner || POOL) === shown && (showSold || it.status !== 'sold'))
+  const heldAll = items.filter((it) => (it.owner || POOL) === shown && (showSold || it.status !== 'sold'))
+  const longList = stackItems(heldAll).length > 10
+  const held = heldAll.filter((it) => matchesQuery(it, query))
   const pick = (owner) => {
     setHolder(owner)
     setOpenID(null)
+    setQuery('')
   }
   const rule = coinRule.gameID === gameID ? coinRule.rule : null
   const toggleSold = (on) => {
@@ -297,6 +303,16 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
                 pick a name in Party to see what they hold
               </span>
             </h2>
+            {/* Sticks under the title bar while the list scrolls (0v69). The search only
+                shows on a long list; it matches what each row shows. */}
+            <div className="list-filter">
+              {longList || query ? (
+                <input type="search" placeholder="Filter items" aria-label="Filter items by name" value={query} onChange={(e) => setQuery(e.target.value)} />
+              ) : null}
+              <label className="filter">
+                <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
+              </label>
+            </div>
             {held.length ? (
               <ItemList
                 items={held}
@@ -312,11 +328,8 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
                 onRefresh={onRefresh}
               />
             ) : (
-              <p className="empty">{shown === POOL ? 'No treasure in the pool yet.' : `${shownName} holds no items.`}</p>
+              <p className="empty">{heldAll.length ? `No items match “${query}”.` : shown === POOL ? 'No treasure in the pool yet.' : `${shownName} holds no items.`}</p>
             )}
-            <label className="filter">
-              <input type="checkbox" checked={showSold} onChange={(e) => toggleSold(e.target.checked)} /> Show sold items
-            </label>
           </section>
 
           <div className="panel trades-panel">

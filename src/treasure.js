@@ -13,6 +13,11 @@ export function isHidden(item) {
 }
 
 // How an item's name shows in the list. isMasked drives the italic style.
+// Whether an item's row matches the list filter: its shown label, any case. (0v69)
+export function matchesQuery(item, query) {
+  return itemLabel(item).text.toLowerCase().includes(query.trim().toLowerCase())
+}
+
 export function itemLabel(item) {
   const name = (item.name || '').trim()
   const text = name || (item.mask_label || '').trim() || 'Unknown item'
