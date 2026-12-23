@@ -565,8 +565,9 @@ button.danger {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  margin: 0 -1rem 0.6rem;
-  padding: 0.4rem 1rem;
+  /* The gap under the bar is its own padding, so rows slide under it unseen. */
+  margin: 0 -1rem 0.2rem;
+  padding: 0.4rem 1rem 0.8rem;
   background: var(--panel);
 }
 .list-filter input[type='search'] {
