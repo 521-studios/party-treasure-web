@@ -575,7 +575,7 @@ button.danger {
 }
 /* A focused or scrolled-to control never lands under the stuck bars. */
 html {
-  scroll-padding-top: calc(var(--head-h, 0px) + var(--title-h, 0px) + 3.5rem);
+  scroll-padding-top: calc(var(--head-h, 0px) + var(--title-h, 0px) + var(--filter-h, 0px) + 0.5rem);
 }
 .brand-band {
   display: flex;
@@ -637,7 +637,7 @@ html {
 }
 .menu-list {
   /* Inside a sticky bar the page can't scroll to a long menu's end, so it scrolls. */
-  max-height: 70vh;
+  max-height: calc(100vh - var(--head-h, 0px) - var(--title-h, 0px) - 1rem);
   overflow-y: auto;
   position: absolute;
   top: calc(100% + 4px);
