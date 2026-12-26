@@ -382,6 +382,10 @@ input.coin {
   flex: 1 1 16rem;
   min-width: 0; /* else the search's content width pushes the row past the form */
 }
+/* The library puts the filters under the search box with no gap above them. */
+.item-search .ItemSearch__filters {
+  margin-top: 8px;
+}
 .intake-line .intake-actions {
   flex-basis: 100%;
   display: flex;

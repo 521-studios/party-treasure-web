@@ -1,6 +1,8 @@
 // Pure display helpers for the treasure view. Kept out of the component so the
 // label/mask, ownership and currency logic is unit-tested without a DOM.
 
+import { entryKey } from '@521studios/pfsrd2-display'
+
 const DENOMS = ['pp', 'gp', 'sp', 'cp'] // high → low, PF2e order
 
 export const POOL = 'POOL' // party-treasure-api's owner sentinel for unassigned loot
@@ -110,16 +112,46 @@ export function groupItems(items, chars, sub, showSold = false) {
 // Lots that look the same to this viewer (every field but id, qty and history)
 // as one stack, first-seen order: [{ key, lots, qty }]. A GM's masked item never
 // stacks with an unmasked one, since masked/identified/mask_label are in the key. (93b2)
+// Refs match by sameIds, not as JSON: an older copy of one may have no entry ids. (quck.5.5)
 export function stackItems(items) {
-  const stacks = new Map()
+  const stacks = []
   for (const it of items || []) {
     const { id, qty, history, ...same } = it // eslint-disable-line no-unused-vars
-    const key = JSON.stringify(Object.keys(same).sort().map((k) => [k, same[k]]))
-    const st = stacks.get(key) || stacks.set(key, { key, lots: [], qty: 0 }).get(key)
+    const ids = {}
+    if (same.ref) same.ref = takeIds(same.ref, ids)
+    const look = JSON.stringify(Object.keys(same).sort().map((k) => [k, same[k]]))
+    let st = stacks.find((s) => s.look === look && sameIds(s.ids, ids))
+    // The key stays the first lot's: the offer form keeps typed counts under it.
+    if (!st) stacks.push((st = { key: look + JSON.stringify(ids), look, ids, lots: [], qty: 0 }))
+    for (const at in ids) st.ids[at] = { ...ids[at], ...st.ids[at] } // an older lot's stack learns the entry id
     st.lots.push(it)
     st.qty += it.qty || 1
   }
-  return [...stacks.values()]
+  return stacks.map(({ key, lots, qty }) => ({ key, lots, qty }))
+}
+
+// A copy of a ref without its pfsrd2 ids, which go into ids by place:
+// { '/base': { entry, game }, '/modifications/0/effect_': … }. json is left as it is.
+function takeIds(v, ids, at = '') {
+  if (Array.isArray(v)) return v.map((x, i) => takeIds(x, ids, `${at}/${i}`))
+  if (!v || typeof v !== 'object') return v
+  const rest = {}
+  for (const [k, x] of Object.entries(v)) {
+    const m = /^(|.*_)(entry|game)_id$/.exec(k)
+    if (m) (ids[`${at}/${m[1]}`] ||= {})[m[2]] = x
+    else rest[k] = k === 'json' ? x : takeIds(x, ids, `${at}/${k}`)
+  }
+  return rest
+}
+
+// The same entry at every place: by entry id or, where either side has none, by game_id.
+function sameIds(a, b) {
+  return Object.keys({ ...a, ...b }).every((at) => {
+    const x = a[at] || {}
+    const y = b[at] || {}
+    if (x.entry && y.entry) return x.entry === y.entry
+    return x.game === y.game && !!(x.game || (!x.entry && !y.entry)) // one id against none is no match
+  })
 }
 
 // Balance rows, always shown: the pool first, then every character (zero if no
@@ -140,7 +172,7 @@ export function balanceRows(balances, chars) {
 
 // What the detail view can render for an item's ref (the shared ContentRef shape):
 //   hidden  → nothing; identity withheld (ref blanked for non-GM viewers)
-//   fetch   → pristine catalog item; GET the full entry by game_id
+//   fetch   → pristine catalog item; GET the full entry by id (its entry id, else its game_id)
 //   json    → derived item; ref.json is the resolved stat block
 //   custom  → freeform loot ({ name, value_cp }); no stat block to show
 //   none    → nothing to show (empty or unrecognised ref on a visible item)
@@ -148,20 +180,21 @@ export function balanceRows(balances, chars) {
 export function refSource(item, isGM) {
   if (!isGM && isHidden(item)) return { kind: 'hidden' }
   const ref = item.ref || {}
-  if (ref.game_id) return { kind: 'fetch', gameId: ref.game_id }
+  const id = entryKey(ref)
+  if (id) return { kind: 'fetch', id }
   if (ref.json && ref.base) return { kind: 'json', data: ref.json }
   if (ref.json) return { kind: 'custom', data: ref.json }
   return { kind: 'none' }
 }
 
 // A row's level and price, as the books list them (5ygj): the released variant's,
-// else the base entry's. entries maps game_id → fetched pfsrd2 entry; a composed
+// else the base entry's. entries maps refSource id → fetched pfsrd2 entry; a composed
 // price_cp or custom value_cp wins over the catalog price. Nothing for a hidden item.
 // each: the row shows a ×N count, so the unit price says so ("2 sp each").
 export function rowFacts(item, isGM, entries, each = false) {
   const src = refSource(item, isGM)
   if (src.kind === 'hidden') return []
-  const data = src.kind === 'fetch' ? entries?.[src.gameId] : src.kind === 'json' ? src.data : null
+  const data = src.kind === 'fetch' ? entries?.[src.id] : src.kind === 'json' ? src.data : null
   const sb = data?.stat_block || data || {}
   const v = (Array.isArray(sb.variants) ? sb.variants : []).find((x) => x?.name === item.variant)
   const facts = v || sb // a released variant's own level and price, never mixed with the base's
@@ -472,7 +505,7 @@ export function releaseBody({ lines, coins }, clientUlid) {
   for (const [i, l] of lines.entries()) {
     const n = i + 1
     if (!l.ref) return { error: `Item ${n}: pick an item, or remove the line.` }
-    const custom = !l.ref.game_id
+    const custom = !entryKey(l.ref)
     const name = (l.name || '').trim()
     if (custom && !name) return { error: `Item ${n}: give the custom item a name.` }
     const qty = coinField(l.qty)
@@ -520,7 +553,7 @@ export function isStaleRelease(body, res) {
       it.mask_label || '',
       it.identify_dc || 0,
       it.sale_class || 'normal',
-      it.ref?.game_id || '',
+      entryKey(it.ref) || '',
       it.ref?.json?.value_cp ?? null,
     ])
   const keys = (list) => list.map(key).sort().join('\n')
@@ -544,16 +577,16 @@ export function nameLookups(items, isGM) {
   for (const it of items || []) {
     if ((it.name || '').trim() || (it.variant || '').trim()) continue
     const src = refSource(it, isGM)
-    if (src.kind === 'fetch') ids.add(src.gameId)
+    if (src.kind === 'fetch') ids.add(src.id)
   }
   return [...ids]
 }
 
 // Items with each empty name filled from the released variant (its name is the
-// full version, e.g. "Striking (Greater)") or else names ({ game_id: name }).
+// full version, e.g. "Striking (Greater)") or else names ({ refSource id: name }).
 export function withNames(items, names) {
   return (items || []).map((it) => {
-    const name = (it.name || '').trim() ? null : (it.variant || '').trim() || (it.ref?.game_id ? names[it.ref.game_id] : null)
+    const name = (it.name || '').trim() ? null : (it.variant || '').trim() || names[entryKey(it.ref)]
     return name ? { ...it, name } : it
   })
 }

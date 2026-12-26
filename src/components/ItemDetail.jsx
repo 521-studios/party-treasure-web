@@ -21,13 +21,13 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
     setEntry(null)
     setError(null)
     pfsrd2
-      .entryFull(src.gameId)
+      .entryFull(src.id)
       .then((e) => alive && setEntry(expectShape(e, 'object', 'the item lookup')))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
     }
-  }, [src.kind, src.gameId])
+  }, [src.kind, src.id])
 
   if (src.kind === 'hidden') {
     return <ItemCard masked maskLabel={item.mask_label || item.name} />
