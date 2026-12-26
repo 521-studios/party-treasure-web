@@ -121,12 +121,13 @@ export function stackItems(items) {
     if (same.ref) same.ref = takeIds(same.ref, ids)
     const look = JSON.stringify(Object.keys(same).sort().map((k) => [k, same[k]]))
     let st = stacks.find((s) => s.look === look && sameIds(s.ids, ids))
-    if (!st) stacks.push((st = { look, ids, lots: [], qty: 0 }))
+    // The key stays the first lot's: the offer form keeps typed counts under it.
+    if (!st) stacks.push((st = { key: look + JSON.stringify(ids), look, ids, lots: [], qty: 0 }))
     for (const at in ids) st.ids[at] = { ...ids[at], ...st.ids[at] } // an older lot's stack learns the entry id
     st.lots.push(it)
     st.qty += it.qty || 1
   }
-  return stacks.map(({ look, ids, lots, qty }) => ({ key: look + JSON.stringify(ids), lots, qty }))
+  return stacks.map(({ key, lots, qty }) => ({ key, lots, qty }))
 }
 
 // A copy of a ref without its pfsrd2 ids, which go into ids by place:
@@ -148,7 +149,8 @@ function sameIds(a, b) {
   return Object.keys({ ...a, ...b }).every((at) => {
     const x = a[at] || {}
     const y = b[at] || {}
-    return x.entry && y.entry ? x.entry === y.entry : x.game === y.game
+    if (x.entry && y.entry) return x.entry === y.entry
+    return x.game === y.game && !!(x.game || (!x.entry && !y.entry)) // one id against none is no match
   })
 }
 

@@ -720,6 +720,12 @@ test('stackItems: an old and a new copy of a ref stack; two entries sharing a ga
   assert.deepEqual(stacks(made('a', 'f1', { game_id: 'p' }), made('a', 'f1', { game_id: 'q' })), ['0', '1'])
   // Keys are React keys and the offer form's counts, so they must differ.
   assert.equal(new Set(stackItems([lot('0', a), lot('1', b)]).map((s) => s.key)).size, 2)
+  // A new copy joining an old lot's row keeps its key, so a typed count survives the poll.
+  assert.equal(stackItems([lot('0', old), lot('1', a)])[0].key, stackItems([lot('0', old)])[0].key)
+  // An entry id alone doesn't match a place with no ids.
+  assert.deepEqual(stacks({ entry_id: 'a' }, {}), ['0', '1'])
+  assert.deepEqual(stacks({}, { entry_id: 'a' }), ['0', '1'])
+  assert.deepEqual(stacks({ entry_id: 'a' }, { entry_id: 'a' }), ['01'])
 })
 
 test('names and row facts are looked up by entry id first', () => {
