@@ -148,7 +148,8 @@ test('balanceRows: pool first, every character, then ledger-only owners', () => 
 })
 
 test('refSource picks fetch / json / custom / hidden by ref shape', () => {
-  assert.deepEqual(refSource({ ref: { game_id: 'Equipment:1' } }, false), { kind: 'fetch', gameId: 'Equipment:1' })
+  assert.deepEqual(refSource({ ref: { game_id: 'Equipment:1' } }, false), { kind: 'fetch', id: 'Equipment:1' })
+  assert.deepEqual(refSource({ ref: { entry_id: 'e1', game_id: 'Equipment:1' } }, false), { kind: 'fetch', id: 'e1' })
   const j = { name: '+1 Striking Longsword' }
   assert.deepEqual(refSource({ ref: { base: { game_id: 'Equipment:1' }, json: j } }, false), { kind: 'json', data: j })
   assert.deepEqual(refSource({ ref: { json: { name: 'peridot', value_cp: 500 } } }, false).kind, 'custom')
@@ -697,6 +698,43 @@ test('stackItems: identical lots stack with a total; any visible difference spli
   assert.deepEqual(st.map((s) => [s.lots.map((l) => l.id).join(''), s.qty]), [['abf', 5], ['c', 2], ['e', 2]])
   assert.equal(stackItems([d('a'), d('b', { ref: { game_id: 'sword' } })]).length, 2)
   assert.deepEqual(stackItems([]), [])
+})
+
+// quck.5.5: the entry id decides, else the game_id; refs are never compared as JSON.
+test('stackItems: an old and a new copy of a ref stack; two entries sharing a game_id do not', () => {
+  const lot = (id, ref) => ({ id, ref, name: 'X', qty: 1 })
+  const stacks = (...refs) => stackItems(refs.map((r, i) => lot(String(i), r))).map((s) => s.lots.map((l) => l.id).join(''))
+  const old = { game_id: 'g' }
+  const a = { entry_id: 'a', game_id: 'g' }
+  const b = { entry_id: 'b', game_id: 'g' }
+  assert.deepEqual(stacks(old, a), ['01'])
+  assert.deepEqual(stacks(a, b), ['0', '1'])
+  assert.deepEqual(stacks(old, a, b, a), ['013', '2']) // the old lot joins the first match only
+  assert.deepEqual(stacks(a, { entry_id: 'a', game_id: 'corrected' }), ['01'])
+  assert.deepEqual(stacks(old, { game_id: 'h' }), ['0', '1'])
+  assert.deepEqual(stacks({ ...a, version: '1.3' }, { ...a, version: '1.4' }), ['0', '1'])
+  // Inside base and modifications too, but not inside json.
+  const made = (e, fx, json = { name: 'X' }) => ({ base: { ...(e && { entry_id: e }), game_id: 'g' }, modifications: [{ ...(fx && { effect_entry_id: fx }), effect_game_id: 'f', grade: 4 }], json })
+  assert.deepEqual(stacks(made(), made('a', 'f1')), ['01'])
+  assert.deepEqual(stacks(made('a', 'f1'), made('a', 'f2')), ['0', '1'])
+  assert.deepEqual(stacks(made('a', 'f1', { game_id: 'p' }), made('a', 'f1', { game_id: 'q' })), ['0', '1'])
+  // Keys are React keys and the offer form's counts, so they must differ.
+  assert.equal(new Set(stackItems([lot('0', a), lot('1', b)]).map((s) => s.key)).size, 2)
+})
+
+test('names and row facts are looked up by entry id first', () => {
+  const it = { name: '', ref: { entry_id: 'e', game_id: 'g' } }
+  assert.deepEqual(nameLookups([it], true), ['e'])
+  assert.equal(withNames([it], { e: 'Rope', g: 'Wrong' })[0].name, 'Rope')
+  assert.deepEqual(rowFacts(it, true, { e: { level: 3 }, g: { level: 9 } }), ['Lvl 3'])
+})
+
+test('a release keeps both ids, and swapping to an entry that shares the game_id is stale', () => {
+  const { body } = releaseBody({ lines: [cat({ ref: { entry_id: 'a', game_id: 'g' } })], coins: noCoins }, 'U')
+  assert.deepEqual(body.items[0].ref, { entry_id: 'a', game_id: 'g' })
+  const res = (ref) => ({ ledger: {}, items: [{ ...body.items[0], ref }] })
+  assert.equal(isStaleRelease(body, res({ entry_id: 'a', game_id: 'g' })), false)
+  assert.equal(isStaleRelease(body, res({ entry_id: 'b', game_id: 'g' })), true)
 })
 
 test('rowFacts: variant level and price, else base; custom value; nothing hidden', () => {

@@ -2,18 +2,17 @@
 // through the edge (the shared request() attaches X-Access-Token, which pfsrd2
 // ignores). Used to resolve item refs to full stat blocks for rendering.
 //
-// Note: pfsrd2 game_ids here are "Equipment:123" form — this is the id the API
-// looks entries up by, and exactly what a released item's ref stores so this view
-// can re-fetch the same item's full json.
+// Lookups take an entry id or a game_id. A released item's ref stores both; pass
+// entryKey(ref), since two entries can share a game_id. (quck)
 import { request, buildHeaders, bodyHash } from './client.js'
 import { getToken } from './token.js'
 import { config } from '../config.js'
 
-// pfsrd2 game ids look like "Equipment:123" — the colon is part of the id and
+// Old pfsrd2 game ids look like "Equipment:123" — the colon is part of the id and
 // the API matches on the RAW colon (encoding it to %3A 404s). Encode everything
 // else but keep the colon, matching the pfsrd2-display harness.
-function gameIdPath(gameId) {
-  return encodeURIComponent(gameId).replace(/%3A/gi, ':')
+function idPath(id) {
+  return encodeURIComponent(id).replace(/%3A/gi, ':')
 }
 
 // Item content types, shared by the item suggest/trait/facet queries.
@@ -21,7 +20,7 @@ const ITEM_TYPES = ['equipment', 'weapons', 'armor', 'shields']
 
 export const pfsrd2 = {
   // Autocomplete over items. filters = { traits, category, subcategory } from the
-  // library ItemSearch. Returns [{ game_id, name, type, level, edition, ... }].
+  // library ItemSearch. Returns [{ entry_id, game_id, name, type, level, edition, ... }].
   suggestItems: (q, filters = {}, opts = {}) => {
     const params = new URLSearchParams({ q })
     for (const t of ITEM_TYPES) params.append('type', t)
@@ -52,11 +51,11 @@ export const pfsrd2 = {
   },
   // The index row only ({ entry: { name, type, level, ... }, versions }): a cheap
   // lookup for an item's display name, no stat block.
-  entry: (gameId, opts = {}) => request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}`, opts),
+  entry: (id, opts = {}) => request('GET', `/api/pfsrd2/entries/${idPath(id)}`, opts),
 
   // Full item/creature entry (with schema_version) for the display library's cards.
-  entryFull: (gameId, opts = {}) =>
-    request('GET', `/api/pfsrd2/entries/${gameIdPath(gameId)}/full`, opts),
+  entryFull: (id, opts = {}) =>
+    request('GET', `/api/pfsrd2/entries/${idPath(id)}/full`, opts),
 
   // For the library's applyItemEffect({ post }): a SIGNED raw POST that returns the
   // raw Response (the library reads res.ok/json itself). Same OAC signing as request();

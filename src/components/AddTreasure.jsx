@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ItemSearch } from '@521studios/pfsrd2-display'
+import { ItemSearch, entryKey } from '@521studios/pfsrd2-display'
 import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
@@ -104,19 +104,19 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
 }
 
 export function IntakeLine({ line, disabled, onChange, onRemove }) {
-  const gameId = line.ref?.game_id
+  const id = entryKey(line.ref)
   useEffect(() => {
-    if (!gameId) return
+    if (!id) return
     let alive = true
     // A failed lookup leaves no picker: the item releases as the base, as before.
     pfsrd2
-      .entryFull(gameId)
+      .entryFull(id)
       .then((e) => alive && onChange({ variants: variantNames(e) }))
       .catch(() => {})
     return () => {
       alive = false
     }
-  }, [gameId]) // not onChange: it's a fresh closure every render, and only the item matters
+  }, [id]) // not onChange: it's a fresh closure every render, and only the item matters
   const remove = (
     <button type="button" className="link" disabled={disabled} onClick={onRemove}>
       remove
@@ -139,14 +139,14 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
             suggestTraits={pfsrd2.suggestItemTraits}
             loadFacets={pfsrd2.loadItemFacets}
             levelFilter
-            onSelect={(it) => onChange({ ref: { game_id: it.game_id }, name: it.name || '', variant: '', variants: null })}
+            onSelect={(it) => onChange({ ref: { entry_id: it.entry_id, game_id: it.game_id }, name: it.name || '', variant: '', variants: null })}
             placeholder="search an item…"
           />
         </div>
       </div>
     )
   }
-  const custom = !line.ref.game_id
+  const custom = !id
   return (
     <div className="intake-line">
       {custom ? (
@@ -171,7 +171,7 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
         </>
       ) : (
         <>
-          <span className="name">{line.name || line.ref.game_id}</span>
+          <span className="name">{line.name || id}</span>
           {line.variants?.length > 1 ? (
             <select aria-label="version" value={line.variant} disabled={disabled} onChange={(e) => onChange({ variant: e.target.value })}>
               <option value="">Pick a version…</option>

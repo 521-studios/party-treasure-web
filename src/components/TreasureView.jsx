@@ -37,8 +37,8 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   const [rosterError, setRosterError] = useState(null) // roster failed: still show the treasure
   const [openID, setOpenID] = useState(null)
   const [refreshError, setRefreshError] = useState(null)
-  const [names, setNames] = useState({}) // game_id → catalog name, for items released without one
-  const [entries, setEntries] = useState({}) // game_id → full pfsrd2 entry (null while loading or failed), for row level/price
+  const [names, setNames] = useState({}) // refSource id → catalog name, for items released without one
+  const [entries, setEntries] = useState({}) // refSource id → full pfsrd2 entry (null while loading or failed), for row level/price
   const [namesFailed, setNamesFailed] = useState(0)
   const [coinRule, setCoinRule] = useState({ gameID, rule: null }) // from PartyRules' settings
   const [trades, setTrades] = useState(null) // { gameID, list }: the Trades panel's latest list, for History
@@ -122,7 +122,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
   // failure drops the id so the next poll retries; the detail view reports its own.
   // ponytail: one request per distinct item at once; cap or batch if parties hold hundreds.
   useEffect(() => {
-    const ids = [...new Set((data?.items || []).map((it) => refSource(it, isGM)).filter((r) => r.kind === 'fetch').map((r) => r.gameId))].filter((id) => !(id in entries))
+    const ids = [...new Set((data?.items || []).map((it) => refSource(it, isGM)).filter((r) => r.kind === 'fetch').map((r) => r.id))].filter((id) => !(id in entries))
     if (!ids.length) return
     const g = gameID
     setEntries((e) => ({ ...e, ...Object.fromEntries(ids.map((id) => [id, null])) }))
