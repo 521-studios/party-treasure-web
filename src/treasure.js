@@ -189,7 +189,8 @@ export function refSource(item, isGM) {
 
 // A row's level and price, as the books list them (5ygj): the released variant's,
 // else the base entry's. entries maps refSource id → fetched pfsrd2 entry; a composed
-// price_cp or custom value_cp wins over the catalog price. Nothing for a hidden item.
+// price_cp or custom value_cp wins over the catalog price, and the item's own realized
+// value_cp over both. Nothing for a hidden item.
 // each: the row shows a ×N count, so the unit price says so ("2 sp each").
 export function rowFacts(item, isGM, entries, each = false) {
   const src = refSource(item, isGM)
@@ -200,8 +201,15 @@ export function rowFacts(item, isGM, entries, each = false) {
   const facts = v || sb // a released variant's own level and price, never mixed with the base's
   const cp = item.ref?.price_cp ?? (src.kind === 'custom' ? src.data.value_cp : null)
   const level = facts.level
-  const price = cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text
+  const price = worthText(item) ?? (cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text)
   return [level != null ? `Lvl ${level}` : null, price ? (each ? `${price} each` : price) : null].filter(Boolean)
+}
+
+// One unit's realized value, fixed at release by a skill check (5nf0), as text, or
+// null when the item has its normal price. 0 is a real value, unlike an unset price.
+export function worthText(item) {
+  if (item.value_cp == null) return null
+  return item.value_cp ? formatCurrency(cpToCoins(item.value_cp)) : '0 gp'
 }
 
 // Copper → gp/sp/cp for display (custom loot stores value_cp). No pp: prices read
@@ -212,12 +220,12 @@ export function cpToCoins(cp) {
 
 // The prefilled sale price for the whole stack, in copper: unit price × qty ×
 // sale_percent (the API already pins pure treasure at 100). The unit price is the
-// ref's composed price_cp, freeform loot's value_cp, or entryCp (the pfsrd2 entry's
-// price, which the caller resolves). null when nothing has a fixed price, so the GM
-// types the amount.
+// item's realized value_cp, else the ref's composed price_cp, freeform loot's value_cp,
+// or entryCp (the pfsrd2 entry's price, which the caller resolves). null when nothing
+// has a fixed price, so the GM types the amount.
 export function saleOfferCp(item, entryCp) {
   const ref = item.ref || {}
-  const unit = ref.price_cp ?? (ref.base ? null : ref.json?.value_cp) ?? entryCp
+  const unit = item.value_cp ?? ref.price_cp ?? (ref.base ? null : ref.json?.value_cp) ?? entryCp
   if (unit == null) return null
   return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100)
 }
