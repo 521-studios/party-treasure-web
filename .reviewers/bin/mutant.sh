@@ -1,24 +1,24 @@
 #!/bin/sh
-# usage: .reviewers/bin/mutant.sh <src-file> <sed-expr> <test-file.test.js>...
+# usage: .reviewers/bin/mutant.sh <src-file> <sed-expr> <test-file.test.js[x]>...
 # Runs one mutant on a scratch copy (never the checkout), in a 2 GB scope with a
 # 120 s timeout. Prints KILLED (tests failed, OOM or timeout), SURVIVED, NOOP, or
 # BROKEN when the unmutated tests already fail; never retries. Adapted from
 # encounter-builder-web #136.
 set -eu
 f=$1 expr=$2; shift 2
-[ "$#" -gt 0 ] || { echo "usage: mutant.sh <src-file> <sed-expr> <test-file.test.js>..."; exit 2; }
+[ "$#" -gt 0 ] || { echo "usage: mutant.sh <src-file> <sed-expr> <test-file.test.js[x]>..."; exit 2; }
 for p in "$f" "$@"; do
   case $p in /*|*..*) echo "refusing $p: give paths relative to the repo root"; exit 2 ;; esac
 done
 for t in "$@"; do
-  case $t in *.test.js) ;; *) echo "refusing $t: not a *.test.js file, so no test would run"; exit 2 ;; esac
+  case $t in *.test.js|*.test.jsx) ;; *) echo "refusing $t: not a *.test.js(x) file, so no test would run"; exit 2 ;; esac
   # the empty-file count below matches paths without spaces only
   case $t in *' '*) echo "refusing $t: a space in the path breaks the baseline check"; exit 2 ;; esac
 done
 repo=$(git rev-parse --show-toplevel)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/mutant.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-cp -r "$repo/src" "$repo/package.json" "$tmp/"
+cp -r "$repo/src" "$repo/test" "$repo/package.json" "$tmp/"
 ln -s "$repo/node_modules" "$tmp/node_modules"
 cd "$tmp"
 root=$(pwd -P)
@@ -30,7 +30,7 @@ for p in "$f" "$@"; do
 done
 run() {
   systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 \
-    timeout 120 node --test --test-concurrency=1 "$@" >"$tmp/out" 2>&1
+    timeout 120 node --import ./test/jsx-loader.mjs --test --test-concurrency=1 "$@" >"$tmp/out" 2>&1
 }
 # A failing baseline (broken tests, or systemd-run itself failing) would read as KILLED.
 run "$@" || { echo "BROKEN (exit $?): the unmutated tests fail, so no mutant can be judged"; exit 2; }
@@ -38,7 +38,7 @@ run "$@" || { echo "BROKEN (exit $?): the unmutated tests fail, so no mutant can
 # "ℹ pass" counts tests only (not suites, skips or todos), but an empty file adds
 # one pass named after its path, so subtract those and require a real one left.
 pass=$(sed -n 's/^ℹ pass //p' "$tmp/out")
-files=$(grep -cE '^ *✔ [^ ]+\.test\.js \(' "$tmp/out" || true)
+files=$(grep -cE '^ *✔ [^ ]+\.test\.jsx? \(' "$tmp/out" || true)
 [ "$(( ${pass:-0} - files ))" -gt 0 ] ||
   { echo "BROKEN: the unmutated tests pass no real test, so no mutant can be judged"; exit 2; }
 cp "$f" "$tmp/orig"
