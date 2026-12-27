@@ -3,7 +3,7 @@ import { ItemCard, itemPriceCp } from '@521studios/pfsrd2-display'
 import { errorMessage, expectItem, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { isHidden, ownerOptions, refSource, variantIndex, formatCurrency, cpToCoins, saleOfferCp, coinField } from '../treasure.js'
+import { isHidden, ownerOptions, refSource, variantIndex, formatCurrency, cpToCoins, saleOfferCp, worthText, coinField } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 // The opened item's detail: the library ItemCard for a catalog or derived item, the
@@ -53,11 +53,16 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
   // Every masked kind (catalog, custom or none) needs a way out of masking.
   const identifyCtl = isGM && isHidden(item) ? <IdentifyControl item={item} gameID={gameID} onItemChange={onItemChange} /> : null
 
+  // The card below prints the book's price, so say what this one is really worth.
+  const worth = worthText(item)
+  const worthLine = worth ? <p className="muted">Worth {worth}{item.qty > 1 ? ' each' : ''}, set when it was released.</p> : null
+
   if (src.kind === 'none') {
     return (
       <>
         {identifyCtl}
         {sale}
+        {worthLine}
         <p className="muted">No details recorded for this item.</p>
       </>
     )
@@ -69,9 +74,10 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
       <>
         {identifyCtl}
         {sale}
+        {worthLine}
         <div className="item-detail-custom">
           <strong>{src.data.name || item.name}</strong>
-          {cp ? <span className="muted"> · {formatCurrency(cpToCoins(cp))}</span> : null}
+          {cp && !worth ? <span className="muted"> · {formatCurrency(cpToCoins(cp))}</span> : null}
         </div>
       </>
     )
@@ -81,6 +87,7 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
     <>
       {identifyCtl}
       {sale}
+      {worthLine}
       {error ? <p className="error" role="alert">Could not load item: {error}</p> : null}
       {!data && !error ? <p className="muted">Loading item…</p> : null}
       {data ? <VariantCard data={data} name={item.variant} /> : null}

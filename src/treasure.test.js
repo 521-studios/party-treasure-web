@@ -793,3 +793,16 @@ test('matchesQuery matches the shown label, any case', () => {
   assert.equal(matchesQuery({ name: 'Dagger' }, ''), true)
   assert.equal(matchesQuery({ mask_label: 'a sword' }, 'sword'), true)
 })
+
+test('a realized value_cp beats every other price, and 0 counts (5nf0)', () => {
+  const entries = { S: { stat_block: { level: 3, price: { text: '60 gp' } } } }
+  const cat = { ref: { game_id: 'S', price_cp: 6000 }, qty: 2, sale_percent: 50 }
+  assert.deepEqual(rowFacts({ ...cat, value_cp: 2050 }, true, entries, true), ['Lvl 3', '20 gp 5 sp each'])
+  assert.deepEqual(rowFacts({ ...cat, value_cp: 0 }, true, entries), ['Lvl 3', '0 gp'])
+  assert.deepEqual(rowFacts({ ref: { json: { name: 'Hide', value_cp: 900 } }, value_cp: 400 }, true, {}), ['4 gp'])
+  assert.equal(saleOfferCp({ ...cat, value_cp: 2000 }, 6000), 2000) // 2 × 20 gp × 50%
+  assert.equal(saleOfferCp({ ...cat, value_cp: 0 }, 6000), 0)
+  assert.equal(saleOfferCp(cat, 1), 6000) // no realized value: the normal price
+  const stacks = stackItems([{ id: 'a', ...cat, value_cp: 0 }, { id: 'b', ...cat }, { id: 'c', ...cat, value_cp: 0 }])
+  assert.deepEqual(stacks.map((s) => s.lots.map((l) => l.id).join('')), ['ac', 'b'])
+})
