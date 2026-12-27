@@ -1,7 +1,7 @@
 # test-coverage-reviewer
 model: sonnet
-verification: evidence-query — for each added or modified function, greps `src` for a `*.test.js` that imports or names it and quotes the result (or the empty result).
-**Checks:** New or modified functions in code changes that have no `*.test.js` unit tests (node --test); bug fixes lacking a regression test and explanatory comment.
+verification: evidence-query — for each added or modified function, greps `src` for a `*.test.js` or `*.test.jsx` that imports or names it and quotes the result (or the empty result).
+**Checks:** New or modified functions in code changes that have no `*.test.js` or `*.test.jsx` unit tests (node --test); bug fixes lacking a regression test and explanatory comment.
 **Spawn when:** diff adds or changes non-test code in `src/**` (`.js`, `.jsx`); skip diffs touching only tests, CSS, markdown, terraform, scripts, workflows or `.reviewers/`.
 **Contents:** Core rule: Every PR must include unit tests for the code it touches. · Rules to enforce: Unit tests REQUIRED for all touched code; Test file naming; Bug fix documentation · Review approach · What to flag · Do NOT allow · Do NOT flag · Severity · Acceptable
 
@@ -15,7 +15,7 @@ This is NOT optional. PRs without tests for new/modified code should be blocked.
 
 1. **Unit tests REQUIRED for all touched code**: Any modified or new function MUST have corresponding unit tests. If tests don't exist, the PR author must add them. No exceptions for "refactoring" or "simple changes" - tests prove the code works.
 
-2. **Test file naming**: colocated `src/**/<name>.test.js`. `npm test` runs `node --test $(find src -name '*.test.js')` with no DOM, so a test named `*.test.jsx` or placed outside `src/` never runs: flag it. Logic belongs in pure modules (`src/*.js`, `src/api/*.js`) tested directly; components stay thin and render-only, so logic added inside a `.jsx` component is itself a finding (move it to a tested module). Use Node's built-in test runner — no Jest, no Vitest, no assertion libraries beyond `node:assert`.
+2. **Test file naming**: colocated `src/**/<name>.test.js`, or `<name>.test.jsx` to check what a component renders. `npm test` (`test/run.sh`) finds both under `src/`; a test placed outside `src/` never runs: flag it. There is no DOM: `*.test.jsx` files render with `react-dom/server`, so they can check markup but not clicks or effects. Logic belongs in pure modules (`src/*.js`, `src/api/*.js`) tested directly; components stay thin and render-only, so logic added inside a `.jsx` component is itself a finding (move it to a tested module). Use Node's built-in test runner — no Jest, no Vitest, no assertion libraries beyond `node:assert`.
 
 3. **Bug fix documentation**: If the code change fixes a bug:
    - Require a comment explaining what was broken and why the fix works
