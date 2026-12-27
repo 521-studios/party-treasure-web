@@ -40,6 +40,8 @@ test('a realized value shows above the card and replaces freeform loot\'s own va
   assert.match(html, /Worth 4 gp each, set when it was released\./)
   assert.doesNotMatch(html, /9 gp/)
   assert.match(render({ ...plain, value_cp: 0 }, false), /Worth 0 gp, set/)
+  for (const ref of [{ game_id: 'abc' }, { base: { game_id: 'abc' }, json: { name: 'Rod' } }, {}])
+    assert.match(render({ ...plain, ref, value_cp: 400 }, false), /Worth 4 gp, set/, JSON.stringify(ref))
   assert.doesNotMatch(render(plain, false), /Worth/)
   assert.doesNotMatch(render({ ...customMasked, value_cp: 400 }, false), /Worth|4 gp/)
 })
