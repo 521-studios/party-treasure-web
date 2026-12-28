@@ -6,7 +6,7 @@ import { initials } from '../treasure.js'
 // the app's name, which opens the app switcher, on the left; the account menu on the
 // right once signed in. accountBase is auth-service's host, or null where there's none.
 export default function BrandBand({ config, accountBase, campaign, signedIn, email, imp, onSignOut }) {
-  const apps = appLinks({ letsRollURL: config.letsRollURL, ebURL: config.ebURL, rulesURL: config.rulesURL, campaign })
+  const apps = appLinks({ letsRollURL: config.letsRollURL, ebURL: config.ebURL, labURL: config.labURL, rulesURL: config.rulesURL, campaign })
   const account = accountLinks({ accountBase, clientId: config.clientId, returnTo: window.location.href })
   return (
     <header className="brand-band">

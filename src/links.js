@@ -3,12 +3,13 @@
 
 // The 521 apps, in the order every app lists them. Rows whose URL this build doesn't
 // know (local dev) are left out. In a Let's Roll game, Let's Roll opens that game.
-export function appLinks({ letsRollURL, ebURL, rulesURL, campaign }) {
+export function appLinks({ letsRollURL, ebURL, labURL, rulesURL, campaign }) {
   const game = letsRollURL && campaign && !campaign.stub ? `${letsRollURL}/games/${encodeURIComponent(campaign.id)}` : null
   return [
     { name: "Let's Roll", tag: null, href: game || letsRollURL, note: game ? campaign.name : null },
     { name: 'Encounter Builder', tag: '(Alpha)', href: ebURL },
     { name: 'Party Treasure', tag: '(Alpha)', href: '/', current: true },
+    { name: 'Monster Lab', tag: '(Alpha)', href: labURL },
     { name: 'Rules reference', tag: '(Beta)', href: rulesURL },
   ].filter((a) => a.href)
 }
