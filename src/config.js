@@ -13,6 +13,7 @@ export const config = {
   clientId: env.VITE_OIDC_CLIENT_ID || 'party-treasure-web',
   // The other 521 apps, for the app switcher (okpe). Unset (local dev): left out.
   ebURL: env.VITE_EB_URL,
+  labURL: env.VITE_LAB_URL,
   rulesURL: env.VITE_RULES_URL,
   // API is same-origin (CloudFront routes /api/*); '' keeps fetch paths relative.
   apiBase: env.VITE_API_BASE || '',

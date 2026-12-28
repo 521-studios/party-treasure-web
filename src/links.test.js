@@ -2,14 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { appLinks, accountLinks } from './links.js'
 
-const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', rulesURL: 'https://rules' }
+const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', labURL: 'https://lab', rulesURL: 'https://rules' }
 
-test('app switcher: the four apps in order, Party Treasure current', () => {
+test('app switcher: the five apps in order, Party Treasure current', () => {
   const rows = appLinks(urls)
   assert.deepEqual(rows.map((r) => [r.name, r.tag, r.href]), [
     ["Let's Roll", null, 'https://lr'],
     ['Encounter Builder', '(Alpha)', 'https://eb'],
     ['Party Treasure', '(Alpha)', '/'],
+    ['Monster Lab', '(Alpha)', 'https://lab'],
     ['Rules reference', '(Beta)', 'https://rules'],
   ])
   assert.equal(rows.filter((r) => r.current).length, 1)
