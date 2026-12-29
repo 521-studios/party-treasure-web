@@ -3,7 +3,7 @@ import { ItemSearch, entryKey } from '@521studios/pfsrd2-display'
 import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, variantNames, patchLine } from '../treasure.js'
+import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, entryFields, noItem, patchLine } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const blankCoins = () => ({ pp: '', gp: '', sp: '', cp: '' })
@@ -111,8 +111,8 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
     // A failed lookup leaves no picker: the item releases as the base, as before.
     pfsrd2
       .entryFull(id)
-      .then((e) => alive && onChange({ variants: variantNames(e) }))
-      .catch(() => {})
+      .then((e) => alive && onChange(entryFields(e)))
+      .catch(() => alive && onChange({ variants: [] }))
     return () => {
       alive = false
     }
@@ -193,7 +193,7 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
           aria-label="qty"
           value={line.qty}
           disabled={disabled}
-          onChange={(e) => onChange({ qty: e.target.value })}
+          onChange={(e) => onChange({ qty: e.target.value, packed: false })}
         />
       </label>
       <select
@@ -232,7 +232,7 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
         </>
       ) : null}
       </span>
-      <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: null, name: '', variant: '', variants: null })}>
+      <button type="button" className="link" disabled={disabled} onClick={() => onChange(noItem)}>
         change
       </button>
       {remove}
