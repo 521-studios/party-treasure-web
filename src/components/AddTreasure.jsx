@@ -108,11 +108,11 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
   useEffect(() => {
     if (!id) return
     let alive = true
-    // A failed lookup leaves no picker: the item releases as the base, as before.
+    // A failed lookup leaves no picker: the item releases as the base, and the line says so.
     pfsrd2
       .entryFull(id)
       .then((e) => alive && onChange(entryFields(e)))
-      .catch(() => alive && onChange({ variants: [] }))
+      .catch(() => alive && onChange({ variants: [], failed: true }))
     return () => {
       alive = false
     }
@@ -193,7 +193,8 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
           aria-label="qty"
           value={line.qty}
           disabled={disabled}
-          onChange={(e) => onChange({ qty: e.target.value, packed: false })}
+          onInput={() => onChange({ typed: true })} // not in onChange: React skips it for a 1 typed over the 1
+          onChange={(e) => onChange({ qty: e.target.value })}
         />
       </label>
       <select
@@ -236,6 +237,11 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
         change
       </button>
       {remove}
+      {line.failed ? (
+        <span className="error" role="alert">
+          Couldn’t look this item up. Check the quantity (single pieces), or change it and pick again.
+        </span>
+      ) : null}
     </div>
   )
 }

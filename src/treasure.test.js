@@ -820,11 +820,13 @@ test('a picked pack starts at a full pack unless the GM set a qty (unq1f)', () =
   const add = (l, e = arrows) => patchLine([{ ...l, id: 'a' }], 'a', entryFields(e))[0]
   const filled = add(cat({ variants: null }))
   assert.equal(releaseBody({ lines: [filled], coins: noCoins }, 'U').body.items[0].qty, 10)
-  assert.equal('packed' in releaseBody({ lines: [filled], coins: noCoins }, 'U').body.items[0], false)
-  assert.equal(add(cat({ qty: '3' })).qty, '3')
+  assert.equal(add(cat({ qty: '3', typed: true })).qty, '3')
+  assert.equal(add(cat({ qty: '1', typed: true })).qty, '1') // one arrow, on purpose
+  assert.equal('typed' in releaseBody({ lines: [cat({ typed: true })], coins: noCoins }, 'U').body.items[0], false)
   assert.equal(add(cat(), { stat_block: {} }).qty, '1')
   assert.equal(noItem(filled).qty, '1')
-  assert.equal({ ...filled, ...noItem({ ...filled, qty: '10', packed: false }) }.qty, '10') // the GM's own 10
+  const own = { ...filled, typed: true }
+  assert.equal({ ...own, ...noItem(own) }.qty, '10') // the GM's own 10
   // Added before the lookup is back, it would be a single arrow, or no version.
   assert.match(releaseBody({ lines: [cat({ variants: null })], coins: noCoins }, 'U').error, /still looking it up/)
   assert.equal(releaseBody({ lines: [cat({ variants: [] })], coins: noCoins }, 'U').body.items[0].qty, 1) // the lookup failed

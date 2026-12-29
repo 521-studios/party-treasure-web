@@ -497,15 +497,15 @@ export function patchLine(lines, id, fields) {
 }
 
 // The fields a picked line takes from its looked-up entry. qty counts single pieces but
-// the books sell arrows in tens, so an untouched 1 becomes a full pack, as in
-// encounter-builder (755a). packed: the qty is ours, not the GM's.
+// the books sell arrows in tens, so a qty the GM hasn't typed starts at a full pack, as in
+// encounter-builder (755a).
 export const entryFields = (entry) => (line) => {
   const pack = packSize(entry)
-  return { variants: variantNames(entry), ...(pack > 1 && String(line.qty) === '1' ? { qty: String(pack), packed: true } : {}) }
+  return { variants: variantNames(entry), ...(pack > 1 && !line.typed ? { qty: String(pack) } : {}) }
 }
 
 // Takes a line's item off; a pack size the GM never changed goes with it.
-export const noItem = (line) => ({ ref: null, name: '', variant: '', variants: null, packed: false, ...(line.packed ? { qty: '1' } : {}) })
+export const noItem = (line) => ({ ref: null, name: '', variant: '', variants: null, failed: false, ...(line.typed ? {} : { qty: '1' }) })
 
 // One empty intake line. ref stays null until the GM picks a catalog item or makes
 // it custom ({ json: { name, value_cp } }, encounter-builder's freeform shape).
