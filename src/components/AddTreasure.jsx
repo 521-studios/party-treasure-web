@@ -3,7 +3,7 @@ import { ItemSearch, entryKey } from '@521studios/pfsrd2-display'
 import { errorMessage, expectRelease } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
-import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, variantNames, patchLine } from '../treasure.js'
+import { MOVE_DENOMS, MAX_RELEASE_ITEMS, blankLine, releaseBody, isStaleRelease, formatCurrency, entryFields, noItem, patchLine } from '../treasure.js'
 import { ulid } from '../ulid.js'
 
 const blankCoins = () => ({ pp: '', gp: '', sp: '', cp: '' })
@@ -108,11 +108,11 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
   useEffect(() => {
     if (!id) return
     let alive = true
-    // A failed lookup leaves no picker: the item releases as the base, as before.
+    // A failed lookup leaves no picker: the item releases as the base, and the line says so.
     pfsrd2
       .entryFull(id)
-      .then((e) => alive && onChange({ variants: variantNames(e) }))
-      .catch(() => {})
+      .then((e) => alive && onChange(entryFields(e)))
+      .catch(() => alive && onChange({ variants: [], failed: true }))
     return () => {
       alive = false
     }
@@ -193,6 +193,7 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
           aria-label="qty"
           value={line.qty}
           disabled={disabled}
+          onInput={() => onChange({ typed: true })} // not in onChange: React skips it for a 1 typed over the 1
           onChange={(e) => onChange({ qty: e.target.value })}
         />
       </label>
@@ -232,10 +233,15 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
         </>
       ) : null}
       </span>
-      <button type="button" className="link" disabled={disabled} onClick={() => onChange({ ref: null, name: '', variant: '', variants: null })}>
+      <button type="button" className="link" disabled={disabled} onClick={() => onChange(noItem)}>
         change
       </button>
       {remove}
+      {line.failed ? (
+        <span className="error" role="alert">
+          Couldn’t look this item up. Check the quantity (single pieces), or change it and pick again.
+        </span>
+      ) : null}
     </div>
   )
 }

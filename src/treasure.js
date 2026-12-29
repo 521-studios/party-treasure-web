@@ -1,7 +1,7 @@
 // Pure display helpers for the treasure view. Kept out of the component so the
 // label/mask, ownership and currency logic is unit-tested without a DOM.
 
-import { entryKey } from '@521studios/pfsrd2-display'
+import { entryKey, packSize } from '@521studios/pfsrd2-display'
 
 const DENOMS = ['pp', 'gp', 'sp', 'cp'] // high → low, PF2e order
 
@@ -191,7 +191,8 @@ export function refSource(item, isGM) {
 // else the base entry's. entries maps refSource id → fetched pfsrd2 entry; a composed
 // price_cp or custom value_cp wins over the catalog price, and the item's own realized
 // value_cp over both. Nothing for a hidden item.
-// each: the row shows a ×N count, so the unit price says so ("2 sp each").
+// each: the row shows a ×N count, so the unit price says so ("2 sp each"). A list price
+// that buys a pack always says that instead ("1 sp for 10" arrows): qty is single pieces.
 export function rowFacts(item, isGM, entries, each = false) {
   const src = refSource(item, isGM)
   if (src.kind === 'hidden') return []
@@ -201,8 +202,12 @@ export function rowFacts(item, isGM, entries, each = false) {
   const facts = v || sb // a released variant's own level and price, never mixed with the base's
   const cp = item.ref?.price_cp ?? (src.kind === 'custom' ? src.data.value_cp : null)
   const level = facts.level
-  const price = worthText(item) ?? (cp != null ? (cp ? formatCurrency(cpToCoins(cp)) : null) : facts.price?.text)
-  return [level != null ? `Lvl ${level}` : null, price ? (each ? `${price} each` : price) : null].filter(Boolean)
+  const own = worthText(item) ?? (cp ? formatCurrency(cpToCoins(cp)) : null)
+  const listed = own == null && cp == null ? facts.price?.text : null
+  const pack = listed ? packSize(facts) : 1
+  const price = own ?? listed
+  const per = pack > 1 ? ` for ${pack}` : each ? ' each' : ''
+  return [level != null ? `Lvl ${level}` : null, price ? price + per : null].filter(Boolean)
 }
 
 // One unit's realized value, fixed at release by a skill check (5nf0), as text, or
@@ -222,12 +227,13 @@ export function cpToCoins(cp) {
 // sale_percent (the API already pins pure treasure at 100). The unit price is the
 // item's realized value_cp, else the ref's composed price_cp, freeform loot's value_cp,
 // or entryCp (the pfsrd2 entry's price, which the caller resolves). null when nothing
-// has a fixed price, so the GM types the amount.
+// has a fixed price, so the GM types the amount. A unit can be a fraction of a copper (a
+// sling bullet is 0.1 cp), so only the total is floored, clear of float error (0.999…9 is 1).
 export function saleOfferCp(item, entryCp) {
   const ref = item.ref || {}
   const unit = item.value_cp ?? ref.price_cp ?? (ref.base ? null : ref.json?.value_cp) ?? entryCp
   if (unit == null) return null
-  return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100)
+  return Math.floor((unit * (item.qty || 1) * (item.sale_percent ?? 100)) / 100 + 1e-6)
 }
 
 // An entry's version names (stat_block.variants), e.g. Healing Potion's Minor..Major.
@@ -484,10 +490,22 @@ export function ledgerRows(ledger, items, chars, trades) {
 export const MAX_RELEASE_ITEMS = 99 // party-treasure-api's model.MaxReleaseItems
 
 // The intake lines with one line's fields patched, found by id, not index: a line's
-// version list can arrive after a line above it was removed.
+// version list can arrive after a line above it was removed. fields may be a function
+// of the line, for a lookup that lands after the GM has typed.
 export function patchLine(lines, id, fields) {
-  return lines.map((l) => (l.id === id ? { ...l, ...fields } : l))
+  return lines.map((l) => (l.id === id ? { ...l, ...(typeof fields === 'function' ? fields(l) : fields) } : l))
 }
+
+// The fields a picked line takes from its looked-up entry. qty counts single pieces but
+// the books sell arrows in tens, so a qty the GM hasn't typed starts at a full pack, as in
+// encounter-builder (755a).
+export const entryFields = (entry) => (line) => {
+  const pack = packSize(entry)
+  return { variants: variantNames(entry), ...(pack > 1 && !line.typed ? { qty: String(pack) } : {}) }
+}
+
+// Takes a line's item off; a pack size the GM never changed goes with it.
+export const noItem = (line) => ({ ref: null, name: '', variant: '', variants: null, failed: false, ...(line.typed ? {} : { qty: '1' }) })
 
 // One empty intake line. ref stays null until the GM picks a catalog item or makes
 // it custom ({ json: { name, value_cp } }, encounter-builder's freeform shape).
@@ -516,6 +534,8 @@ export function releaseBody({ lines, coins }, clientUlid) {
     const custom = !entryKey(l.ref)
     const name = (l.name || '').trim()
     if (custom && !name) return { error: `Item ${n}: give the custom item a name.` }
+    // null: the lookup that knows its versions and pack size isn't back yet.
+    if (!custom && l.variants === null) return { error: `Item ${n}: still looking it up. Try again in a moment.` }
     const qty = coinField(l.qty)
     if (!qty) return { error: `Item ${n}: quantity must be a whole number, 1 or more.` }
     const it = { ref: l.ref, name, qty, masked: !!l.masked, sale_class: l.sale_class || 'normal' }

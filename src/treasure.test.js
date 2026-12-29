@@ -1,11 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { itemPriceCp } from '@521studios/pfsrd2-display'
 import {
   rosterRows,
   totalCoins,
   initials,
   avatarHue,
   rowFacts,
+  entryFields,
+  noItem,
   stackItems,
   replaceItem,
   itemLabel,
@@ -792,6 +795,41 @@ test('matchesQuery matches the shown label, any case', () => {
   assert.equal(matchesQuery({ name: 'Dagger' }, 'potion'), false)
   assert.equal(matchesQuery({ name: 'Dagger' }, ''), true)
   assert.equal(matchesQuery({ mask_label: 'a sword' }, 'sword'), true)
+})
+
+test('a pack price is for the pack; qty is single pieces (unq1f)', () => {
+  const ammo = (value, currency, pack) => ({ stat_block: { level: 0, price: { value, currency, text: `${value} ${currency}`, modifiers: [{ name: `price for ${pack}` }] } } })
+  const entries = { A: ammo(1, 'sp', 10), B: ammo(1, 'cp', 10), M: ammo(1, 'sp', '5 bolts') }
+  const it = (game_id, qty, fields) => ({ ref: { game_id }, qty, sale_percent: 100, ...fields })
+  assert.deepEqual(rowFacts(it('A', 20), true, entries, true), ['Lvl 0', '1 sp for 10'])
+  assert.deepEqual(rowFacts(it('A', 1), true, entries), ['Lvl 0', '1 sp for 10'])
+  assert.deepEqual(rowFacts(it('M', 2), true, entries, true), ['Lvl 0', '1 sp each']) // one magazine
+  assert.deepEqual(rowFacts(it('A', 2, { value_cp: 3 }), true, entries, true), ['Lvl 0', '3 cp each'])
+  assert.deepEqual(rowFacts({ ...it('A', 2), ref: { game_id: 'A', price_cp: 400 } }, true, entries, true), ['Lvl 0', '4 gp each'])
+  const offer = (id, qty, sale_percent = 100) => saleOfferCp(it(id, qty, { sale_percent }), itemPriceCp(entries[id]))
+  assert.equal(offer('A', 10), 10) // 1 sp, not 1 gp
+  assert.equal(offer('A', 20, 50), 10)
+  assert.equal(offer('B', 30), 3)
+  assert.equal(offer('B', 19), 1) // floored once, on the total
+  assert.equal(offer('B', 9), 0)
+  assert.equal(saleOfferCp({ qty: 5, sale_percent: 60 }, 1 / 3), 1) // 0.9999999999999999
+})
+
+test('a picked pack starts at a full pack unless the GM set a qty (unq1f)', () => {
+  const arrows = { stat_block: { price: { value: 1, currency: 'sp', modifiers: [{ name: 'price for 10' }] } } }
+  const add = (l, e = arrows) => patchLine([{ ...l, id: 'a' }], 'a', entryFields(e))[0]
+  const filled = add(cat({ variants: null }))
+  assert.equal(releaseBody({ lines: [filled], coins: noCoins }, 'U').body.items[0].qty, 10)
+  assert.equal(add(cat({ qty: '3', typed: true })).qty, '3')
+  assert.equal(add(cat({ qty: '1', typed: true })).qty, '1') // one arrow, on purpose
+  assert.equal('typed' in releaseBody({ lines: [cat({ typed: true })], coins: noCoins }, 'U').body.items[0], false)
+  assert.equal(add(cat(), { stat_block: {} }).qty, '1')
+  assert.equal(noItem(filled).qty, '1')
+  const own = { ...filled, typed: true }
+  assert.equal({ ...own, ...noItem(own) }.qty, '10') // the GM's own 10
+  // Added before the lookup is back, it would be a single arrow, or no version.
+  assert.match(releaseBody({ lines: [cat({ variants: null })], coins: noCoins }, 'U').error, /still looking it up/)
+  assert.equal(releaseBody({ lines: [cat({ variants: [] })], coins: noCoins }, 'U').body.items[0].qty, 1) // the lookup failed
 })
 
 test('a realized value_cp beats every other price, and 0 counts (5nf0)', () => {

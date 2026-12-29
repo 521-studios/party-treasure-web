@@ -15,6 +15,11 @@ test('a catalog line with several versions offers a version select, blank first'
   assert.match(html, /<option value="Healing Potion \(Minor\)">Healing Potion \(Minor\)<\/option>/)
 })
 
+test('a failed lookup says so, since the pack size and versions are unknown', () => {
+  assert.match(render({ variants: [], failed: true }), /role="alert">Couldn’t look this item up/)
+  assert.doesNotMatch(render({ variants: [] }), /role="alert"/)
+})
+
 test('no select for one version, a failed lookup, or a custom item', () => {
   assert.doesNotMatch(render({ variants: ['Only'] }), /aria-label="version"/)
   assert.doesNotMatch(render({ variants: null }), /aria-label="version"/)

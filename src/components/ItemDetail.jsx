@@ -34,16 +34,16 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
   }
 
   const data = src.kind === 'json' ? src.data : entry
-  const offerCp = saleOfferCp(item, data ? itemPriceCp(data, item.variant || -1) : null)
+  const entryCp = data ? itemPriceCp(data, item.variant || -1) : null
   // Why there's no prefill: still loading, the lookup failed, or no fixed price.
   const priceStatus =
-    offerCp != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
+    saleOfferCp(item, entryCp) != null ? 'ok' : src.kind === 'fetch' && !entry ? (error ? 'failed' : 'loading') : 'none'
   const sale = isGM && item.status !== 'sold' ? (
     <SaleControls
       item={item}
       gameID={gameID}
       chars={chars}
-      offerCp={offerCp}
+      entryCp={entryCp}
       priceStatus={priceStatus}
       onItemChange={onItemChange}
       onSold={onSold}
@@ -113,7 +113,7 @@ function VariantCard({ data, name }) {
 // GM only: the for-sale flag and sale percent save as soon as they change (no Save
 // button); the PATCH returns the full item, which replaces this one in the list.
 // Pure treasure always sells at 100%, so its percent is locked.
-function SaleControls({ item, gameID, chars, offerCp, priceStatus, onItemChange, onSold, onRefresh }) {
+function SaleControls({ item, gameID, chars, entryCp, priceStatus, onItemChange, onSold, onRefresh }) {
   const [pct, setPct] = useState(String(item.sale_percent))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -196,7 +196,7 @@ function SaleControls({ item, gameID, chars, offerCp, priceStatus, onItemChange,
         <SellForm
           item={item}
           gameID={gameID}
-          offerCp={offerCp}
+          entryCp={entryCp}
           priceStatus={priceStatus}
           onSold={onSold}
           onRefresh={onRefresh}
@@ -226,14 +226,14 @@ const PRICE_NOTES = {
 // replays instead of paying the owner twice. The sale controls above are locked
 // while this is open, so the offer only changes when the entry price loads late.
 // With more than one item, the GM may sell part: How many (all by default); the
-// prefilled price scales to it, and the API splits the part off as item
+// prefilled price is that many's own offer, and the API splits the part off as item
 // <client_ulid>. (nwfu)
-function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCancel }) {
+function SellForm({ item, gameID, entryCp, priceStatus, onSold, onRefresh, onCancel }) {
   const [clientUlid] = useState(ulid)
   const total = item.qty || 1
   const [count, setCount] = useState(String(total))
   const n = coinField(count)
-  const share = (cp) => (cp == null || !n ? cp : Math.round((cp * Math.min(n, total)) / total))
+  const offerCp = saleOfferCp({ ...item, qty: Math.min(n || total, total) }, entryCp)
   const [coins, setCoins] = useState(() => prefill(offerCp))
   const [touched, setTouched] = useState(false)
   const [note, setNote] = useState('')
@@ -241,8 +241,8 @@ function SellForm({ item, gameID, offerCp, priceStatus, onSold, onRefresh, onCan
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!touched && offerCp != null) setCoins(prefill(share(offerCp)))
-  }, [offerCp, n]) // a late price or a new count fills the form, never over the GM's edits
+    if (!touched && offerCp != null) setCoins(prefill(offerCp))
+  }, [offerCp]) // a late price or a new count fills the form, never over the GM's edits
 
   const submit = (e) => {
     e.preventDefault()
