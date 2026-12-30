@@ -1086,8 +1086,8 @@ html {
   min-height: 52px;
 }
 
-/* The smallest phones: the app's name gives way to the bullhorn and account. */
-@media (max-width: 359px) {
+/* Small phones: the app's name gives way to the bullhorn and account. */
+@media (max-width: 389px) {
   .brand-band h1 {
     font-size: 0.9rem;
     letter-spacing: 0;
