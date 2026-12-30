@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#b68ce460bf55ed5553505fe7942337bbab8b1206",
+    "@521studios/report-a-problem": "git+https://github.com/521-studios/report-service.git#b79a2df827515d73581a85764690eb626d5f6713",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

@@ -588,6 +588,12 @@ html {
   background: var(--accent);
   color: #1a1207;
 }
+.band-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0; /* a long email gives way first */
+}
 .brand-band h1 {
   margin: 0;
   font-size: 1.3rem;
@@ -718,7 +724,7 @@ html {
   overflow-wrap: anywhere;
 }
 
-.account .email {
+.band-right .email {
   max-width: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -958,8 +964,19 @@ html {
     font-size: 1.05rem;
     letter-spacing: 0.04em;
   }
-  .account .email {
+  .band-right .email {
     display: none;
+  }
+  /* Room for the bullhorn: the app's name stays on one line at 390. */
+  .brand-band {
+    gap: 0.25rem;
+  }
+  .band-right {
+    gap: 0;
+  }
+  .brand-band .menu-trigger {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
   }
   /* The sell price row stays on one line in a phone-width panel: sp/cp carry one
      digit, so they shrink first. (lh7t) */
@@ -1061,4 +1078,12 @@ html {
 }
 .campaign-list button.campaign {
   min-height: 52px;
+}
+
+/* The smallest phones: the app's name gives way to the bullhorn and account. */
+@media (max-width: 359px) {
+  .brand-band h1 {
+    font-size: 0.9rem;
+    letter-spacing: 0;
+  }
 }
