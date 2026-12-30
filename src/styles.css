@@ -592,7 +592,13 @@ html {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-width: 0; /* a long email gives way first */
+  min-width: 0;
+}
+/* A long email gives way before the app's name. */
+@media (min-width: 641px) {
+  .brand-band .apps {
+    flex: none;
+  }
 }
 .brand-band h1 {
   margin: 0;
