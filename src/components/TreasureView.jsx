@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
-import { fetchMembers } from '../api/letsroll.js'
 import { party } from '../api/party.js'
 import { pfsrd2 } from '../api/pfsrd2.js'
 import { startPolling, POLL_MS } from '../poll.js'
@@ -28,7 +27,7 @@ import { titleRef, filterRef } from '../sticky.js'
 // A party with no Let's Roll game (stub) keeps its roster in party-treasure-api, with
 // a Roster section in Party settings to run it; a lets-roll campaign's comes from
 // lets-roll (32oq). A stub's GM can link it to one of linkGames, their Let's Roll games (onLinked).
-export default function TreasureView({ gameID, name, isGM, sub, stub = false, switcher = null, onLeft, linkGames = [], onLinked, onDeleted }) {
+export default function TreasureView({ gameID, name, isGM, stub = false, switcher = null, onLeft, linkGames = [], onLinked, onDeleted }) {
   const [data, setData] = useState(null) // null = loading
   const [chars, setChars] = useState([])
   const [former, setFormer] = useState([]) // an adopted party's old characters, for history's names
@@ -87,7 +86,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
     const got = stub
       ? party.getCharacters(g).then((list) => ({ cs: stubCharacters(expectShape(list, 'array', 'the party roster')), old: [] }))
       : Promise.all([
-          fetchMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster'))),
+          party.getMembers(g).then((members) => characters(expectShape(members, 'array', 'the party roster'))),
           party.getCharacters(g).then((own) => expectShape(own, 'array', 'the party’s own characters'), notAdopted),
         ]).then(([cs, own]) => gameRoster(cs, own))
     got
@@ -198,7 +197,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
 
   const items = withNames(data.items, names)
   const rows = rosterRows(data.balances, chars, items, showSold)
-  const mine = new Set(myOwners(chars, sub, false))
+  const mine = new Set(myOwners(chars, false))
   // By default a player sees their own items first; the GM sees the pool.
   const fallback = isGM ? POOL : rows.find((r) => mine.has(r.owner))?.owner || POOL
   const shown = rows.some((r) => r.owner === holder) ? holder : fallback
@@ -340,7 +339,7 @@ export default function TreasureView({ gameID, name, isGM, sub, stub = false, sw
           </section>
 
           <div className="panel trades-panel">
-            <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} frozen={frozen} sub={sub} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
+            <Trades key={`trades-${gameID}`} gameID={gameID} isGM={isGM} frozen={frozen} chars={chars} items={items} onRefresh={onRefresh} onTrades={(list) => current.current === gameID && setTrades({ gameID, list })} />
           </div>
           <div className="panel history-panel">
             <History key={`history-${gameID}`} ledger={data.ledger} items={items} chars={[...chars, ...former]} trades={tradesFor(trades, gameID)} />

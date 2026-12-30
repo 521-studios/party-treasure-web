@@ -57,6 +57,12 @@ export const party = {
   // [{ id, name, am_gm }]; createParty makes one with the caller as GM (body =
   // { name, client_ulid }; a reused client_ulid returns the first party, 200).
   listParties: (opts) => request('GET', '/api/party/parties', opts),
+
+  // The caller's Let's Roll games, each a party by its id: [{ id, name, am_gm }]. A
+  // game's roster: [{ id, owner, name, player?, mine }]. (6gju.15)
+  listGames: (opts) => request('GET', '/api/party/games', opts),
+  getMembers: (gameID, opts) => request('GET', `/api/party/parties/${gameID}/members`, opts),
+
   createParty: (body, opts) => request('POST', '/api/party/parties', { body, ...opts }),
 
   // GM only, a party with no Let's Roll game (5c66). deleteParty hides it from

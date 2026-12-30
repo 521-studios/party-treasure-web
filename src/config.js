@@ -7,8 +7,8 @@ const env = import.meta.env ?? {}
 export const config = {
   // The OIDC issuer, baked per-env via VITE_OIDC_AUTHORITY at build time.
   authority: env.VITE_OIDC_AUTHORITY,
-  // lets-roll's /api/v1 host. Set it wherever the issuer isn't lets-roll (cy73.7);
-  // the fallback only holds while the issuer is still lets-roll (prod, local dev).
+  // lets-roll's site, for links to it: this app makes no calls there (6gju.15).
+  // Set it wherever the issuer isn't lets-roll (cy73.7).
   letsRollURL: env.VITE_LETS_ROLL_URL || env.VITE_OIDC_AUTHORITY,
   clientId: env.VITE_OIDC_CLIENT_ID || 'party-treasure-web',
   // The other 521 apps, for the app switcher (okpe). Unset (local dev): left out.

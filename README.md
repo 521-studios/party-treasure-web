@@ -29,8 +29,8 @@ it lands, dev has no backend to proxy to.
 
 Bearer rides in `X-Access-Token` (CloudFront OAC overwrites `Authorization` with
 its SigV4 signature). Bodied requests must carry `x-amz-content-sha256` (OAC does
-not hash the body). lets-roll is called cross-origin with a normal
-`Authorization: Bearer`. See `src/api/client.js`.
+not hash the body). The SPA doesn't call lets-roll: its games and rosters come from
+party-treasure-api. See `src/api/client.js`.
 
 ## Status
 

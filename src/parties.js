@@ -50,7 +50,7 @@ export async function loadParties(fetchGames, listParties, errorMessage) {
 export const keepOpened = (list, current) => [...list, ...(current || []).filter((g) => !list.some((x) => x.id === g.id))]
 
 // A stub's /characters → the roster shape treasure.js uses ({ owner, name, ... }),
-// carrying the API's mine/npc/claimed so isMine needs no principal ids.
+// carrying the API's mine/npc/claimed so myOwners knows the viewer's own.
 export function stubCharacters(list) {
   return (list || []).map((c) => ({ id: c.id, owner: c.owner, name: c.name, mine: !!c.mine, npc: !!c.npc, claimed: !!c.claimed }))
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { takeJoin, inviteURL, mergeParties, stubCharacters, characterStatus, loadParties, keepOpened, adoptedRows, defaultMap, mapProblem, gameRoster, notAdopted, linkError, afterLink, players, waitingWarning, createdGame, capitalised, unfinishedLink, finishError, deleteWarning, erasedOn } from './parties.js'
-import { groupItems, ledgerRows } from './treasure.js'
+import { ledgerRows, myOwners } from './treasure.js'
 
 const TOKEN = 'a'.repeat(21) + '-_' + 'B'.repeat(20)
 
@@ -24,13 +24,12 @@ test('mergeParties lists games then stubs, ids as strings, linked parties only o
   assert.deepEqual(mergeParties(null, null), [])
 })
 
-test("a stub's own characters are My items through the API's mine flag", () => {
+test("a stub's own characters are mine through the API's mine flag", () => {
   const chars = stubCharacters([
     { id: 'c1', owner: 'CHARACTER#c1', name: 'Mine', mine: true, claimed: true, npc: false },
     { id: 'c2', owner: 'CHARACTER#c2', name: 'NPC', mine: false, claimed: false, npc: true },
   ])
-  const g = groupItems([{ id: 'i1', owner: 'CHARACTER#c1' }, { id: 'i2', owner: 'CHARACTER#c2' }, { id: 'i3', owner: 'POOL' }], chars, 'someone')
-  assert.deepEqual([g.mine.map((i) => i.id), g.others.map((i) => i.id), g.pool.map((i) => i.id)], [['i1'], ['i2'], ['i3']])
+  assert.deepEqual(myOwners(chars, false), ['CHARACTER#c1'])
   assert.deepEqual(chars.map(characterStatus), ['you', 'NPC'])
   assert.equal(characterStatus({ claimed: true }), 'claimed')
   assert.equal(characterStatus({}), 'unclaimed')

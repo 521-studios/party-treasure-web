@@ -60,23 +60,10 @@ export function formatBalance(coins) {
   return formatCurrency(Object.fromEntries(Object.entries(cpToCoins(Math.abs(total))).map(([d, n]) => [d, sign * n])))
 }
 
-// lets-roll roster → { owner: "CHARACTER#<id>", name, userId, principalId }. Rows without a
-// character_id can't own anything, so they're dropped (no "CHARACTER#null").
-export function characters(members) {
-  return (members || []).filter((m) => m.character_id != null).map((m) => ({
-    owner: `CHARACTER#${m.character_id}`,
-    name: m.character_name || m.username || `Character ${m.character_id}`,
-    userId: m.user_id ? String(m.user_id) : null, // 0/null = unowned, as the API's Member.Is
-    principalId: m.principal_id || null,
-  }))
-}
-
-// Is this character the signed-in user's? The OIDC sub is the auth-service
-// principal (principal_id: a ULID for sign-ups, the user id as text for migrated
-// users) or, from Doorkeeper, the lets-roll user id. Same rule as the API's
-// letsroll.Member.Is (it enforces; this only shapes the UI). A missing sub never matches.
-// A stub party's roster says so itself (mine, from party-treasure-api).
-const isMine = (c, sub) => c.mine === true || (sub != null && sub !== '' && (c.principalId === String(sub) || c.userId === String(sub)))
+// A Let's Roll game's roster (the API's /members) → { owner: "CHARACTER#<id>", name, mine }.
+// Let's Roll allows a blank name.
+export const characters = (members) =>
+  (members || []).map((m) => ({ owner: m.owner, name: m.name || m.player || `Character ${m.id}`, mine: !!m.mine }))
 
 // Owner key → display name. Unknown characters (left the game) keep their key.
 export function ownerName(owner, chars) {
@@ -90,23 +77,6 @@ export function ownerOptions(chars, current) {
   const opts = [{ owner: POOL, name: 'Party pool' }, ...(chars || []).map((c) => ({ owner: c.owner, name: c.name }))]
   if (current && !opts.some((o) => o.owner === current)) opts.push({ owner: current, name: current })
   return opts
-}
-
-// Split held items into the viewer's, the pool's, and other characters'. `sub` is
-// the OIDC subject (see isMine). Sold items are dropped unless showSold,
-// then they stay with the owner who sold them. mineShowsOwner: My items names each
-// row's owner only when the viewer has more than one character (else it's just them).
-export function groupItems(items, chars, sub, showSold = false) {
-  const mine = new Set(chars.filter((c) => isMine(c, sub)).map((c) => c.owner))
-  const groups = { mine: [], pool: [], others: [], mineShowsOwner: mine.size > 1 }
-  for (const it of items || []) {
-    if (it.status === 'sold' && !showSold) continue
-    const owner = it.owner || POOL
-    if (owner === POOL) groups.pool.push(it)
-    else if (mine.has(owner)) groups.mine.push(it)
-    else groups.others.push(it)
-  }
-  return groups
 }
 
 // Lots that look the same to this viewer (every field but id, qty and history)
@@ -343,12 +313,11 @@ export function isStaleReplay(body, entry) {
   return owners(got) !== owners(want)
 }
 
-// The owners this viewer may act for in trades. The API has no user→character
-// mapping yet (any member may claim any side), so this is the UI's restriction,
-// not enforcement: a player acts for their own characters, the GM for everyone.
-export function myOwners(chars, sub, isGM) {
+// The owners this viewer may act for in trades: a player their own characters (the
+// roster's mine), the GM everyone. This shapes the UI; the API enforces it.
+export function myOwners(chars, isGM) {
   if (isGM) return [POOL, ...chars.map((c) => c.owner)]
-  return chars.filter((c) => isMine(c, sub)).map((c) => c.owner)
+  return chars.filter((c) => c.mine).map((c) => c.owner)
 }
 
 // Which buttons an open trade gets for this viewer: the receiving side accepts or
