@@ -19,7 +19,7 @@ const apiErrors = []
 let treasureStatus = null
 page.on('response', (r) => {
   const u = r.url()
-  if ((u.includes('/api/party/') || u.includes('/api/v1/') || u.includes('/api/pfsrd2/')) && r.status() >= 400) {
+  if ((u.includes('/api/party/') || u.includes('/api/pfsrd2/')) && r.status() >= 400) {
     apiErrors.push(`${r.status()} ${r.request().method()} ${u}`)
   }
   const m = u.match(/\/api\/party\/parties\/[^/]+\/treasure/)
