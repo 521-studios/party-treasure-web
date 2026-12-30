@@ -45,7 +45,7 @@ try {
   await page.getByRole('button', { name: /sign out/i }).waitFor({ timeout: 15000 })
   console.log('AUTHED sign-out visible')
 
-  // campaigns (from lets-roll) → pick one → TreasureView fetches /api/party/.../treasure
+  // campaigns (from /api/party/games) → pick one → TreasureView fetches /api/party/.../treasure
   const campaigns = page.locator('.campaign-list button.campaign')
   const empty = page.locator('.empty')
   await Promise.race([
@@ -54,7 +54,7 @@ try {
   ])
   const n = await campaigns.count()
   // Zero campaigns only counts as a pass if the empty state rendered. A failed
-  // /api/v1/games shows CampaignList's error instead, and must fail.
+  // /api/party/games shows CampaignList's error instead, and must fail.
   const emptyShown = n === 0 && (await empty.count()) > 0
   console.log('CAMPAIGN_COUNT', n)
   if (n > 0) {

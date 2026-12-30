@@ -1,4 +1,4 @@
-// Prefer the API's specific error reason (ApiError/LetsRollError carry the parsed
+// Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "only the GM can release treasure" }) over the generic
 // "request failed: 400" message. Falls back for non-API errors.
 export function errorMessage(e) {

@@ -22,7 +22,6 @@ import {
   polledField,
   characters,
   ownerName,
-  groupItems,
   balanceRows,
   refSource,
   variantIndex,
@@ -88,56 +87,23 @@ test('formatCurrency renders an em dash for empty/zero coins', () => {
   assert.equal(formatCurrency(null), '—')
 })
 
-const members = [
-  { user_id: 7, username: 'devon', character_id: 11, character_name: 'Valeros' },
-  { user_id: 7, username: 'devon', character_id: 12, character_name: 'Kyra' },
-  { user_id: 9, username: 'sam', character_id: 13, character_name: '' },
-]
-const chars = characters(members)
+const chars = characters([
+  { id: '11', owner: 'CHARACTER#11', name: 'Valeros', player: 'devon', mine: true },
+  { id: '12', owner: 'CHARACTER#12', name: 'Kyra', player: 'devon', mine: true },
+  { id: '13', owner: 'CHARACTER#13', name: '', player: 'sam', mine: false },
+])
 
-test('characters maps the roster to owner keys, falling back to username', () => {
-  assert.deepEqual(chars[0], { owner: 'CHARACTER#11', name: 'Valeros', userId: '7', principalId: null })
-  assert.equal(chars[2].name, 'sam')
+test('characters: the roster, naming a blank one by its player, then its id', () => {
+  assert.deepEqual(chars[0], { owner: 'CHARACTER#11', name: 'Valeros', mine: true })
+  assert.deepEqual(chars.map((c) => c.name), ['Valeros', 'Kyra', 'sam'])
+  assert.equal(characters([{ id: '14', owner: 'CHARACTER#14', name: '' }])[0].name, 'Character 14')
+  assert.deepEqual(characters(null), [])
 })
 
 test('ownerName resolves pool, characters, and unknown owners', () => {
   assert.equal(ownerName('POOL', chars), 'Party pool')
   assert.equal(ownerName('CHARACTER#12', chars), 'Kyra')
   assert.equal(ownerName('CHARACTER#99', chars), 'CHARACTER#99')
-})
-
-test('groupItems splits mine (all my characters) / pool / others and drops sold', () => {
-  const items = [
-    { id: 'a', owner: 'POOL', status: 'held' },
-    { id: 'b', owner: 'CHARACTER#11', status: 'assigned' },
-    { id: 'c', owner: 'CHARACTER#12', status: 'assigned' },
-    { id: 'd', owner: 'CHARACTER#13', status: 'assigned' },
-    { id: 'e', owner: 'POOL', status: 'sold' },
-    { id: 'f', status: 'held' }, // no owner → pool
-  ]
-  const g = groupItems(items, chars, '7')
-  assert.deepEqual(g.mine.map((i) => i.id), ['b', 'c'])
-  assert.deepEqual(g.pool.map((i) => i.id), ['a', 'f'])
-  assert.deepEqual(g.others.map((i) => i.id), ['d'])
-  assert.equal(g.mineShowsOwner, true) // two characters: My items says which one holds it
-  assert.equal(groupItems(items, chars, '9').mineShowsOwner, false) // one character: rows show status
-  // A GM with no character: nothing is "mine".
-  assert.equal(groupItems(items, chars, '1').mine.length, 0)
-  assert.equal(groupItems(items, chars, '1').mineShowsOwner, false)
-  // showSold keeps a sold item with the owner who sold it.
-  const s = groupItems([...items, { id: 'g', owner: 'CHARACTER#11', status: 'sold' }], chars, '7', true)
-  assert.deepEqual(s.pool.map((i) => i.id), ['a', 'e', 'f'])
-  assert.deepEqual(s.mine.map((i) => i.id), ['b', 'c', 'g'])
-})
-
-test('groupItems: a missing sub or user_id never matches (no "null" === "null")', () => {
-  const orphans = characters([{ user_id: null, character_id: 20, character_name: 'Ghost' }])
-  const items = [{ id: 'g', owner: 'CHARACTER#20', status: 'assigned' }]
-  assert.equal(orphans[0].userId, null)
-  assert.deepEqual(characters([{ user_id: 7, character_id: null }]), []) // no CHARACTER#null
-  assert.equal(groupItems(items, orphans, null).mine.length, 0)
-  assert.equal(groupItems(items, orphans, undefined).mine.length, 0)
-  assert.equal(groupItems(items, orphans, 'null').mine.length, 0)
 })
 
 test('balanceRows: pool first, every character, then ledger-only owners', () => {
@@ -304,33 +270,9 @@ test('isStaleReplay also spots a replay with other recipients or note', () => {
 })
 
 test('myOwners: a player acts for their own characters, the GM for everyone', () => {
-  const chars = [
-    { owner: 'CHARACTER#1', userId: '7' },
-    { owner: 'CHARACTER#2', userId: '8' },
-  ]
-  assert.deepEqual(myOwners(chars, 7, false), ['CHARACTER#1'])
-  assert.deepEqual(myOwners(chars, '9', false), [])
-  assert.deepEqual(myOwners(chars, null, false), [])
-  assert.deepEqual(myOwners(chars, null, true), [POOL, 'CHARACTER#1', 'CHARACTER#2'])
-})
-
-test('auth-service sign-ups match on principal_id; the user id still matches (cy73.29)', () => {
-  const ulid = '01JF0000000000000000000000'
-  const roster = characters([
-    { user_id: 7, principal_id: '7', character_id: 1, character_name: 'Ezren' }, // migrated
-    { user_id: 9, principal_id: ulid, character_id: 2, character_name: 'Seoni' }, // sign-up
-    { user_id: 8, character_id: 3, character_name: 'Merisiel' }, // lets-roll without principal_id
-  ])
-  assert.equal(roster[1].principalId, ulid)
-  assert.deepEqual(myOwners(roster, ulid, false), ['CHARACTER#2'])
-  assert.deepEqual(myOwners(roster, '9', false), ['CHARACTER#2']) // Doorkeeper token (prod)
-  assert.deepEqual(myOwners(roster, '7', false), ['CHARACTER#1'])
-  assert.deepEqual(myOwners(roster, '8', false), ['CHARACTER#3'])
-  assert.deepEqual(myOwners(roster, '', false), [])
-  assert.deepEqual(myOwners(characters([{ user_id: 0, character_id: 5 }]), '0', false), []) // matches the API
-  const items = [{ id: 'x', owner: 'CHARACTER#2', status: 'assigned' }]
-  assert.deepEqual(groupItems(items, roster, ulid).mine.map((i) => i.id), ['x'])
-  assert.equal(groupItems(items, roster, '01JFOTHER0000000000000000').mine.length, 0)
+  assert.deepEqual(myOwners(chars, false), ['CHARACTER#11', 'CHARACTER#12'])
+  assert.deepEqual(myOwners([{ owner: 'CHARACTER#1', name: 'x' }], false), [])
+  assert.deepEqual(myOwners(chars, true), [POOL, 'CHARACTER#11', 'CHARACTER#12', 'CHARACTER#13'])
 })
 
 test('tradeActions: the receiver accepts or declines, the offerer cancels, resolved gets none', () => {
@@ -580,7 +522,7 @@ test('onlyOpen drops errors for trades no longer open', () => {
 })
 
 test('ownerOptions: pool first, then the roster; an unlisted current owner stays selectable', () => {
-  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn', userId: '7' }]
+  const chars = [{ owner: 'CHARACTER#2', name: 'Aragorn' }]
   assert.deepEqual(ownerOptions(chars, 'POOL'), [
     { owner: 'POOL', name: 'Party pool' },
     { owner: 'CHARACTER#2', name: 'Aragorn' },

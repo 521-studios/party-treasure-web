@@ -23,7 +23,6 @@ import { headRef } from './sticky.js'
 import TreasureView from './components/TreasureView.jsx'
 import JoinParty from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
-import { fetchGames } from './api/letsroll.js'
 import { party } from './api/party.js'
 import { errorMessage, expectShape } from './api/errors.js'
 import { afterLink, keepOpened, loadParties, mergeParties, takeJoin } from './parties.js'
@@ -60,12 +59,10 @@ export default function App() {
     return () => window.removeEventListener(JOIN_KEY, on)
   }, [])
   const campaign = games?.find((g) => g.id === campaignId) ?? null
-  const [ownSub, setOwnSub] = useState(null) // OIDC subject; matched to lets-roll members' principal_id or user_id to find my characters (cy73.29)
   const [email, setEmail] = useState(null) // mine, for the account link
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const [signedOut, setSignedOut] = useState(false) // landed here from Sign out: say it ended every 521 app
   const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
-  const sub = imp ? imp.sub : ownSub
   const booted = useRef(false)
 
   const select = (g) => {
@@ -140,7 +137,7 @@ export default function App() {
   useEffect(() => {
     if (status !== 'authed' || listed.current) return
     listed.current = true
-    loadParties(fetchGames, party.listParties, errorMessage).then(({ list, errors }) => {
+    loadParties(party.listGames, party.listParties, errorMessage).then(({ list, errors }) => {
       setGames((gs) => keepOpened(list, gs))
       setListErrors(errors)
     })
@@ -201,7 +198,6 @@ export default function App() {
         // Not when there's a notice to show: the redirect would lose it.
         if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()
-        setOwnSub(user?.profile?.sub ?? null)
         if (user && accountBase) userinfoEmail(user.access_token).then(setEmail, () => {})
         const s = user ? await getImpersonation() : null
         if (s) {
@@ -215,7 +211,6 @@ export default function App() {
       }
     })()
     return onUserChange((u) => {
-      setOwnSub(u?.profile?.sub ?? null)
       setStatus(u ? 'authed' : 'signin')
     })
   }, [])
@@ -275,7 +270,6 @@ export default function App() {
                     gameID={campaign.id}
                     name={campaign.name}
                     isGM={!!campaign.am_gm}
-                    sub={sub}
                     stub={campaign.stub}
                     switcher={<CampaignMenu parties={games} current={campaign} onSelect={select} onAll={switchCampaign} />}
                     onLeft={leftParty}

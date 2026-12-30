@@ -111,6 +111,8 @@ test('each party, roster and invite call hits its method and path', async () => 
   }
   const o = { tokenProvider: async () => 't', fetchImpl }
   await party.listParties(o)
+  await party.listGames(o)
+  await party.getMembers('7', o)
   await party.createParty({ name: 'P', client_ulid: 'u' }, o)
   await party.getCharacters('g1', o)
   await party.addCharacter('g1', { name: 'C', client_ulid: 'c', npc: true }, o)
@@ -125,6 +127,8 @@ test('each party, roster and invite call hits its method and path', async () => 
   await party.getParty('g1', o)
   assert.deepEqual(calls, [
     ['GET', '/parties', null],
+    ['GET', '/games', null],
+    ['GET', '/parties/7/members', null],
     ['POST', '/parties', '{"name":"P","client_ulid":"u"}'],
     ['GET', '/parties/g1/characters', null],
     ['POST', '/parties/g1/characters', '{"name":"C","client_ulid":"c","npc":true}'],

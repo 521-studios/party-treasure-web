@@ -24,15 +24,15 @@ const blank = () => ({ pp: '', gp: '', sp: '', cp: '' })
 const RECENT = 5 // resolved trades shown under the open ones
 
 // Trades between owners, open to every member. Who may act for which side is the
-// UI's call (myOwners); the API trusts the claimed sides for now. Offers are
+// UI's call (myOwners), and the API enforces it. Offers are
 // checked again by the API at accept time, so a stale offer fails there with 409.
-export default function Trades({ gameID, isGM, frozen, sub, chars, items, onRefresh, onTrades }) {
+export default function Trades({ gameID, isGM, frozen, chars, items, onRefresh, onTrades }) {
   const [trades, setTrades] = useState(null)
   const [error, setError] = useState(null)
   const [actionErrors, setActionErrors] = useState({}) // by trade id; outlives its row, which a reload may remove
   const setActionError = (id, msg) => setActionErrors((e) => withError(e, id, msg))
   const seq = useRef(0) // only the latest reload may land; an older one would resurrect a resolved trade
-  const mine = myOwners(chars, sub, isGM)
+  const mine = myOwners(chars, isGM)
 
   const load = () => {
     const n = ++seq.current

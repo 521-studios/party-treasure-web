@@ -8,8 +8,7 @@ Player + GM SPA for party-treasure-api, part of the 521 cluster. Sibling of
 party-treasure-web/
 ├── src/
 │   ├── api/            # client.js (/api/party/*, X-Access-Token + OAC body hash),
-│   │                   #   letsroll.js (/api/v1, cross-origin bearer), pfsrd2.js
-│   │                   #   (/api/pfsrd2 item lookups), party.js (treasure endpoints),
+│   │                   #   pfsrd2.js (/api/pfsrd2 item lookups), party.js (treasure, games, rosters),
 │   │                   #   token.js, errors.js
 │   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
 │   ├── components/     # CampaignList (+ StartParty), TreasureView, ItemDetail, MoveCoins, Trades,
@@ -28,14 +27,15 @@ party-treasure-web/
 Every party-treasure call goes through `src/api/client.js`: bearer in
 `X-Access-Token` (OAC overwrites `Authorization`), and bodied requests set
 `x-amz-content-sha256` (OAC does not hash the body → Function URL 403s without it).
-lets-roll is cross-origin (`Authorization: Bearer`). GM vs player comes from the
+The SPA never calls lets-roll itself (6gju.15): its games and rosters come from
+party-treasure-api. GM vs player comes from the
 party's `am_gm`.
 
 ## Parties (32oq)
-The list merges lets-roll's `/games` with party-treasure-api's `GET /parties` (stubs:
+The list merges `GET /api/party/games` (the caller's lets-roll games) with `GET /parties` (stubs:
 parties with no Let's Roll game); either failing still lists the other. A stub's roster
-is `GET /parties/{id}/characters` (its `mine` flag marks the viewer's own), a linked
-party's is lets-roll `/members`; `TreasureView.loadRoster` picks. Invite links are
+is `GET /parties/{id}/characters`, a linked party's `/members`, both with a `mine` flag
+for the viewer's own; `TreasureView.loadRoster` picks. Invite links are
 `/#join=<token>`: the token stays in the fragment (never sent to a server), is moved to
 sessionStorage (`pt.join`) to survive sign-in, and goes to the API only in bodies.
 
