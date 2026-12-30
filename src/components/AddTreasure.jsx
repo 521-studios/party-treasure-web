@@ -21,7 +21,10 @@ export default function AddTreasure({ gameID, onReleased, onRefresh }) {
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
 
-  const setLine = (id, fields) => setLines((ls) => patchLine(ls, id, fields))
+  const setLine = (id, fields) => {
+    setLines((ls) => patchLine(ls, id, fields))
+    setError(null) // it was about the lines as they were ("still looking it up")
+  }
   const removeLine = (i) => setLines((ls) => ls.filter((_, j) => j !== i))
 
   const submit = (e) => {

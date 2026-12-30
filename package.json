@@ -12,7 +12,7 @@
     "e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
-    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#f77320bece35b24d2ec03643ec072dc7717f9406",
+    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#e3d9b4633855f12b2764f4d44479a8405a94e9d8",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

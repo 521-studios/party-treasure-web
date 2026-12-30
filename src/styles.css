@@ -180,6 +180,7 @@ button.campaign.selected {
   list-style: none;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a card's wide table scrolls, not the page */
   gap: 0.5rem;
 }
 
