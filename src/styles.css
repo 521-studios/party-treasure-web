@@ -553,6 +553,12 @@ button.danger {
   top: 0;
   z-index: 40;
 }
+.renew {
+  margin: 0;
+  padding: 0.5rem 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--danger);
+}
 .title-bar {
   position: sticky;
   top: var(--head-h, 0px);

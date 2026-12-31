@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildHeaders, request, ApiError, bodyHash } from './client.js'
+import { buildHeaders, request, underWay, ApiError, bodyHash } from './client.js'
 
 test('bodyHash returns the hex SHA-256 (known vectors)', async () => {
   assert.equal(await bodyHash(''), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
@@ -91,4 +91,19 @@ test('request returns null on 204', async () => {
     await request('DELETE', '/api/party/parties/g1/items/i1', { tokenProvider: async () => 't', fetchImpl }),
     null,
   )
+})
+
+test('underWay: while a change is on its way, not a read, and over once it fails', async () => {
+  const during = async (method, ok) => {
+    let was
+    const fetchImpl = async () => {
+      was = underWay()
+      return { ok, status: ok ? 200 : 500, text: async () => '{}' }
+    }
+    await request(method, '/x', { tokenProvider: async () => 't', fetchImpl }).catch(() => {})
+    return [was, underWay()]
+  }
+  assert.deepEqual(await during('GET', true), [false, false])
+  assert.deepEqual(await during('PATCH', true), [true, false])
+  assert.deepEqual(await during('POST', false), [true, false])
 })

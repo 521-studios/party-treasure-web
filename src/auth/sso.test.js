@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SSO_TRIED_KEY, shouldTrySilent, isNoSession, isSessionEnded, createSessionCheck } from './sso.js'
+import { RENEWED_KEY, SSO_TRIED_KEY, landing, mayRenew, shouldTrySilent, isNoSession, isSessionEnded, createSessionCheck } from './sso.js'
 
 const store = (v) => ({ getItem: (k) => (k === SSO_TRIED_KEY ? v : null) })
 const base = { enabled: true, signedIn: false, path: '/', storage: store(null) }
@@ -30,9 +30,9 @@ test('only invalid_grant on refresh means the session ended', () => {
 })
 
 // createSessionCheck (bd xhiy): a fake user store and a real in-process lock.
-function harness({ expiresIn = 60, refreshError = null } = {}) {
+function harness({ expiresIn = 60, refreshError = null, renews = false } = {}) {
   let t = 1_000_000_000_000
-  const s = { user: { expires_at: t / 1000 + expiresIn, refresh_token: 'r' }, refreshes: 0, removed: 0, fresh: 0, retries: 0 }
+  const s = { user: { expires_at: t / 1000 + expiresIn, refresh_token: 'r' }, refreshes: 0, removed: 0, fresh: 0, retries: 0, renewals: 0 }
   let chain = Promise.resolve()
   const lock = (fn) => (chain = chain.then(fn, fn)) // navigator.locks: one holder at a time
   s.check = createSessionCheck({
@@ -44,6 +44,7 @@ function harness({ expiresIn = 60, refreshError = null } = {}) {
       s.user = { expires_at: t / 1000 + 15 * 60, refresh_token: 'r2' }
     },
     removeUser: async () => { s.removed++; s.user = null },
+    renew: async () => { s.renewals++; return renews },
     fresh: () => { s.fresh++ },
     retry: () => { s.retries++ },
     lock,
@@ -99,4 +100,46 @@ test('a user with no refresh token is never refreshed (no iframe fallback)', asy
   delete s.user.refresh_token
   await s.check()
   assert.equal(s.refreshes + s.removed + s.retries, 0)
+})
+
+test('a refused refresh asks auth-service first, and keeps the user if that takes over (34y24)', async () => {
+  const refreshError = { error: 'invalid_grant' }
+  const s = harness({ refreshError, renews: true })
+  await s.check()
+  assert.deepEqual([s.renewals, s.removed, s.retries, Boolean(s.user)], [1, 0, 0, true])
+  const not = harness({ refreshError })
+  await not.check()
+  assert.deepEqual([not.renewals, not.removed], [1, 1])
+})
+
+test('signing out while a refresh is on its way does not sign back in', async () => {
+  const s = harness({ refreshError: { error: 'invalid_grant' }, renews: true })
+  const checking = s.check()
+  await new Promise((r) => setTimeout(r, 1))
+  s.user = null
+  await checking
+  assert.deepEqual([s.refreshes, s.renewals], [1, 0])
+})
+
+test('no second renewal within a minute', () => {
+  const at = (v) => ({ getItem: (k) => (k === RENEWED_KEY ? v : null) })
+  const now = 1_000_000_000_000
+  assert.deepEqual([null, now - 59_000, now - 61_000].map((v) => mayRenew({ storage: at(v), now })), [true, false, true])
+})
+
+test('a renewal keeps only the same account signed in; a sign-in keeps anyone', () => {
+  const state = { back: '?c=1', renewing: 'gm' }
+  assert.deepEqual(landing(state, 'gm'), { back: '?c=1', stays: true })
+  assert.deepEqual(landing(state, 'other'), { back: '?c=1', stays: false })
+  assert.deepEqual(landing(state, undefined), { back: '?c=1', stays: false }) // no session
+  for (const s of ['?c=1', '', undefined]) assert.deepEqual(landing(s, 'gm'), { back: s || '', stays: true })
+})
+
+test('a refusal of a token that has been replaced since keeps the new one', async () => {
+  const s = harness({ refreshError: { error: 'invalid_grant' } })
+  const checking = s.check()
+  await new Promise((r) => setTimeout(r, 1))
+  s.user = { ...s.user, refresh_token: 'new' }
+  await checking
+  assert.deepEqual([s.renewals, s.removed, s.fresh, s.user.refresh_token], [0, 0, 1, 'new'])
 })
