@@ -8,15 +8,17 @@ import {
   trySilentLogin,
   checkSession,
   takeSignedOut,
+  onRenewal,
   onUserChange,
+  renewSignIn,
   impersonation,
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
 } from './auth/oidc.js'
-import { isNoSession } from './auth/sso.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
+import { underWay } from './api/client.js'
 import CampaignList, { CampaignMenu } from './components/CampaignList.jsx'
 import BrandBand from './components/BrandBand.jsx'
 import { headRef } from './sticky.js'
@@ -46,6 +48,14 @@ function takeJoinLink() {
 // lets-roll, the issuer in local dev, has no /account: there the authority is also the lets-roll host.
 const accountBase = config.authority && config.authority !== config.letsRollURL ? config.authority : null
 
+// A change on its way, a report being written, an invite link (it shows only once), the field
+// being typed in, or anything typed in a form. An open form isn't enough: some always are.
+const unsaved = () =>
+  underWay() ||
+  Boolean(document.querySelector('dialog[open], main input[readonly], .offer-form input:checked, .link-map')) ||
+  Boolean(document.activeElement?.matches('main input:not([type=search], [type=checkbox])')) ||
+  [...document.querySelectorAll('main form input:not([type=checkbox])')].some((el) => el.value.trim())
+
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
@@ -63,6 +73,7 @@ export default function App() {
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const [signedOut, setSignedOut] = useState(false) // landed here from Sign out: say it ended every 521 app
   const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
+  const [renewing, setRenewing] = useState(false) // the sign-in needs renewing, and there's unsaved work
   const booted = useRef(false)
 
   const select = (g) => {
@@ -175,26 +186,24 @@ export default function App() {
         // Back from /account with an impersonation ticket: keep it, drop it from the URL.
         const rest = impersonation.take(window.location.hash)
         if (rest !== null) window.history.replaceState({}, '', window.location.pathname + window.location.search + rest)
-        const impEnded = impersonation.takeEnded()
-        if (impEnded) setError('The impersonation session has ended.')
         takeJoinLink()
         if (takeSignedOut()) setSignedOut(true)
         if (window.location.pathname === '/auth/callback') {
           // login() carried the pre-sign-in query through as OIDC state. A silent
-          // sign-in with no auth-service session comes back login_required: signed out, not an error.
-          let state
+          // sign-in with no auth-service session comes back too: signed out, not an error.
+          let back = null
           try {
-            state = (await completeLogin())?.state
-          } catch (e) {
-            if (!isNoSession(e)) throw e
-            state = e.state
+            back = campaignParam(await completeLogin())
+          } finally {
+            window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
           }
-          const back = campaignParam(state)
-          window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
           setCampaignId(back)
         }
         // A stored session: refresh it now, so a sign-out in another 521 app shows at once (xhiy).
         await checkSession()
+        // After the check, which may leave to renew the sign-in: the notice waits for the way back.
+        const impEnded = impersonation.takeEnded()
+        if (impEnded) setError('The impersonation session has ended.')
         // Not when there's a notice to show: the redirect would lose it.
         if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()
@@ -210,6 +219,7 @@ export default function App() {
         setStatus('signin')
       }
     })()
+    onRenewal(unsaved, setRenewing)
     return onUserChange((u) => {
       setStatus(u ? 'authed' : 'signin')
     })
@@ -227,6 +237,14 @@ export default function App() {
           </div>
         ) : null}
         <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} onSignOut={() => logout()} />
+        {renewing ? (
+          <p className="renew" role="alert">
+            Your sign-in has run out, so changes may not save. Renewing it reloads the page: copy anything you haven’t saved first.{' '}
+            <button type="button" onClick={() => renewSignIn()}>
+              Renew sign-in
+            </button>
+          </p>
+        ) : null}
       </div>
       <main className="app">
         {error ? <p className="error" role="alert">{error}</p> : null}

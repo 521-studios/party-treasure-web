@@ -553,6 +553,21 @@ button.danger {
   top: 0;
   z-index: 40;
 }
+.renew {
+  margin: 0;
+  padding: 0.5rem 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--danger);
+}
+.renew button {
+  margin-block: 4px;
+}
+/* In line with the app's and the party's names. */
+@media (min-width: 641px) {
+  .renew {
+    padding-inline: 28px;
+  }
+}
 .title-bar {
   position: sticky;
   top: var(--head-h, 0px);
