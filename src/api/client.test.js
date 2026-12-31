@@ -107,3 +107,17 @@ test('underWay: while a change is on its way, not a read, and over once it fails
   assert.deepEqual(await during('PATCH', true), [true, false])
   assert.deepEqual(await during('POST', false), [true, false])
 })
+
+test('underWay: still true while the second of two changes is on its way', async () => {
+  const land = []
+  const fetchImpl = () => new Promise((r) => land.push(() => r({ ok: true, status: 204 })))
+  const go = () => request('POST', '/x', { tokenProvider: async () => 't', fetchImpl })
+  const both = [go(), go()]
+  await new Promise((r) => setTimeout(r))
+  land[0]()
+  await both[0]
+  assert.equal(underWay(), true)
+  land[1]()
+  await both[1]
+  assert.equal(underWay(), false)
+})

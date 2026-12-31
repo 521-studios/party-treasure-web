@@ -191,8 +191,12 @@ export default function App() {
         if (window.location.pathname === '/auth/callback') {
           // login() carried the pre-sign-in query through as OIDC state. A silent
           // sign-in with no auth-service session comes back too: signed out, not an error.
-          const back = campaignParam(await completeLogin())
-          window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
+          let back = null
+          try {
+            back = campaignParam(await completeLogin())
+          } finally {
+            window.history.replaceState({}, '', campaignHref(back)) // drop the code from the URL
+          }
           setCampaignId(back)
         }
         // A stored session: refresh it now, so a sign-out in another 521 app shows at once (xhiy).

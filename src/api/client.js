@@ -42,7 +42,6 @@ async function parseBody(res) {
   }
 }
 
-// Whether a change is on its way to the API.
 let changes = 0
 export const underWay = () => changes > 0
 

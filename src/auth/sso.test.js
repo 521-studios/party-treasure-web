@@ -44,7 +44,7 @@ function harness({ expiresIn = 60, refreshError = null, renews = false } = {}) {
       s.user = { expires_at: t / 1000 + 15 * 60, refresh_token: 'r2' }
     },
     removeUser: async () => { s.removed++; s.user = null },
-    renew: async () => { s.renewals++; return renews },
+    renew: async (u) => { s.renewals++; s.renewed = u; return renews },
     fresh: () => { s.fresh++ },
     retry: () => { s.retries++ },
     lock,
@@ -107,6 +107,7 @@ test('a refused refresh asks auth-service first, and keeps the user if that take
   const s = harness({ refreshError, renews: true })
   await s.check()
   assert.deepEqual([s.renewals, s.removed, s.retries, Boolean(s.user)], [1, 0, 0, true])
+  assert.equal(s.renewed, s.user) // whose sign-in it is
   const not = harness({ refreshError })
   await not.check()
   assert.deepEqual([not.renewals, not.removed], [1, 1])
@@ -118,7 +119,7 @@ test('signing out while a refresh is on its way does not sign back in', async ()
   await new Promise((r) => setTimeout(r, 1))
   s.user = null
   await checking
-  assert.deepEqual([s.refreshes, s.renewals], [1, 0])
+  assert.deepEqual([s.refreshes, s.renewals, s.fresh], [1, 0, 0])
 })
 
 test('no second renewal within a minute', () => {
