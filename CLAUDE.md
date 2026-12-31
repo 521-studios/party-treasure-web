@@ -31,6 +31,10 @@ The SPA never calls lets-roll itself (6gju.15): its games and rosters come from
 party-treasure-api. GM vs player comes from the
 party's `am_gm`.
 
+Report a problem (tpp4w.5.1): the button is report-service's package, pinned by commit; its calls
+go through `src/api/reports.js`. Mark anything that shows an email `data-report-hide`. On only where
+`VITE_REPORTS=1`.
+
 ## Parties (32oq)
 The list merges `GET /api/party/games` (the caller's lets-roll games) with `GET /parties` (stubs:
 parties with no Let's Roll game); either failing still lists the other. A stub's roster

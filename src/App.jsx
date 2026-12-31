@@ -221,7 +221,7 @@ export default function App() {
         {imp ? (
           <div className="impersonating" role="status">
             <span>
-              Viewing as <strong>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
+              Viewing as <strong data-report-hide>{imp.email || `user ${imp.sub}`}</strong> (impersonating).
             </span>
             <button onClick={stopImpersonation}>Stop</button>
           </div>

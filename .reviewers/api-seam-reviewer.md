@@ -9,7 +9,7 @@ verification: evidence-query — quotes the call site and greps `src/api/` for t
 
 ### What to check
 
-1. **One seam.** party-treasure and pfsrd2 calls go through `request()` in `src/api/client.js` (or a module built on it, like `src/api/party.js`). Flag a raw `fetch`/`fetchImpl` to `config.apiBase` or `/api/party`/`/api/pfsrd2` outside it.
+1. **One seam.** party-treasure and pfsrd2 calls go through `request()` in `src/api/client.js` (or a module built on it, like `src/api/party.js`). Flag a raw `fetch`/`fetchImpl` to `config.apiBase` or `/api/party`/`/api/pfsrd2` outside it. report-service (`/api/report/*`) goes through `callReports` in `src/api/reports.js`: `X-Access-Token`, no body hash (not behind OAC).
 2. **Bearer header by origin.** party-treasure and pfsrd2: `X-Access-Token`, never `Authorization` (OAC overwrites `Authorization` with its SigV4 signature). Flag `Authorization` here, and any new call straight to lets-roll.
 3. **Body hash.** Any request with a body to the party-treasure/pfsrd2 origin must send `x-amz-content-sha256` = hex SHA-256 of the exact body string sent. Flag a body that is re-serialised after hashing, or a new bodied path that skips `request()`.
 4. **GM gating.** Role comes from the party's `am_gm` (passed down as `isGM`). The server is authoritative, so the UI must not offer a write (button, form, action) to a non-GM that the API would 403; and must not hide a player-allowed action behind `isGM`. Quote the control and the endpoint.

@@ -17,3 +17,11 @@ test('signed in: an account menu, with no bare Sign out on the band', () => {
   assert.match(html, /aria-label="Account menu \(gm@example.com\)"/)
   assert.doesNotMatch(html, /Sign out/) // inside the closed menu
 })
+
+test('Report a problem: between the email and the account menu, signed in and switched on only; the email stays out of its picture (tpp4w.5.1)', () => {
+  const band = (props) => renderToStaticMarkup(<BrandBand config={{ ...config, reports: true }} email="gm@example.com" {...props} />)
+  const html = band({ signedIn: true })
+  assert.match(html, /<span class="email" data-report-hide="true">gm@example.com<[\s\S]*aria-label="Report a problem"[\s\S]*aria-label="Account menu/)
+  assert.doesNotMatch(band({ signedIn: false }), /Report a problem/)
+  assert.doesNotMatch(band({ signedIn: true, config }), /Report a problem/)
+})
