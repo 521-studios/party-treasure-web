@@ -32,6 +32,7 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
   }
   const save = (s) => storage.setItem(KEY, JSON.stringify(s))
   let inflight = null
+  let ended = null // the refusal, for the rest of this page: its calls must fail, not go out as the signed-in user
 
   async function exchange(s, actorToken) {
     const res = await fetchImpl(await tokenEndpoint(), {
@@ -54,6 +55,7 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
       throw err
     }
     const c = claims(body.access_token) || {}
+    if (ended) throw ended // it ended while this was in flight: don't bring it back
     const next = { ...s, token: body.access_token, exp: (c.exp || 0) * 1000, sub: c.sub, act: c.act?.sub }
     save(next)
     return next
@@ -71,27 +73,39 @@ export function createImpersonation({ storage, fetchImpl, tokenEndpoint, clientI
       const left = rest.toString()
       return left ? `#${left}` : ''
     },
-    active: () => !!load()?.ticket,
+    active: () => !!ended || !!load()?.ticket,
     // The live session ({token, sub, act}), exchanging when the token is missing or
     // within 30 s of expiry. null when not impersonating. If auth-service says the
-    // session is over, it's dropped and marked ended; other errors propagate.
-    async session(actorToken) {
+    // session is over, or it isn't the signed-in user's (1rq8z), it's dropped and marked
+    // ended; other errors propagate.
+    async session(user) {
+      const mine = (s) => {
+        if (s.act && user && s.act !== user.profile.sub) throw Object.assign(new Error('The impersonation was started by another account.'), { ended: true })
+        return s
+      }
+      if (ended) throw ended
       const s = load()
       if (!s?.ticket) return null
-      if (s.token && s.exp - now() > 30_000) return s
-      if (!actorToken) return null
-      inflight ??= exchange(s, actorToken).finally(() => (inflight = null))
       try {
-        return await inflight
+        mine(s)
+        if (s.token && s.exp - now() > 30_000) return s
+        if (!user) return null
+        inflight ??= exchange(s, user.access_token).finally(() => (inflight = null))
+        return mine(await inflight) // again: another account's call may have started it
       } catch (e) {
         if (e.ended) {
           storage.removeItem(KEY)
           storage.setItem(ENDED, '1')
+          ended = new Error(e.message) // no .ended: one reload is enough
         }
         throw e
       }
     },
-    stop: () => storage.removeItem(KEY),
+    // The caller reloads; until then this page still shows the other person's data.
+    stop() {
+      storage.removeItem(KEY)
+      ended = new Error('Impersonation stopped.')
+    },
     // True once after a session was refused as ended (for a one-time notice).
     takeEnded() {
       const was = storage.getItem(ENDED) === '1'

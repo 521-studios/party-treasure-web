@@ -4,6 +4,9 @@ import { claims, ticketFrom, createImpersonation } from './impersonation.js'
 
 const jwt = (payload) => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`
 
+const GM = { access_token: 'GM', profile: { sub: '1' } }
+const OTHER = { access_token: 'OTHER', profile: { sub: '2' } }
+
 function memStorage() {
   const m = new Map()
   return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }
@@ -11,9 +14,10 @@ function memStorage() {
 
 function setup(responses) {
   const calls = []
+  const storage = memStorage()
   let t = 1_000_000
   const imp = createImpersonation({
-    storage: memStorage(),
+    storage,
     clientId: 'party-treasure-web',
     tokenEndpoint: async () => 'https://auth/oauth/token',
     now: () => t,
@@ -23,7 +27,7 @@ function setup(responses) {
       return { ok: status === 200, status, json: async () => body }
     },
   })
-  return { imp, calls, advance: (ms) => (t += ms) }
+  return { imp, storage, calls, advance: (ms) => (t += ms) }
 }
 
 test('claims and ticketFrom', () => {
@@ -51,7 +55,7 @@ test('exchanges once, reuses until near expiry, then exchanges again', async () 
     [200, { access_token: tok2 }],
   ])
   imp.take('#impersonation_ticket=T')
-  const [a, b] = await Promise.all([imp.session('GM'), imp.session('GM')])
+  const [a, b] = await Promise.all([imp.session(GM), imp.session(GM)])
   assert.equal(calls.length, 1, 'concurrent callers share one exchange')
   assert.equal(a.token, tok1)
   assert.equal(b.token, tok1)
@@ -67,28 +71,69 @@ test('exchanges once, reuses until near expiry, then exchanges again', async () 
     audience: 'party-treasure-web',
   })
   advance(880_000) // 20 s left: inside the 30 s margin
-  assert.equal((await imp.session('GM')).token, tok2)
+  assert.equal((await imp.session(GM)).token, tok2)
   assert.equal(calls.length, 2)
 })
 
 test('an ended session is dropped and reported once; other failures keep it', async () => {
-  const { imp } = setup([
+  const { imp, storage } = setup([
     [500, {}],
     [400, { error: 'invalid_grant', error_description: 'impersonation session has ended' }],
   ])
   imp.take('#impersonation_ticket=T')
-  await assert.rejects(imp.session('GM'), (e) => !e.ended)
+  await assert.rejects(imp.session(GM), (e) => !e.ended)
   assert.equal(imp.active(), true)
-  await assert.rejects(imp.session('GM'), /has ended/)
-  assert.equal(imp.active(), false)
+  await assert.rejects(imp.session(GM), /has ended/)
+  assert.equal(storage.getItem('pt.impersonation'), null)
   assert.equal(imp.takeEnded(), true)
   assert.equal(imp.takeEnded(), false)
-  assert.equal(await imp.session('GM'), null)
+  // Until the reload, this page's calls fail rather than go out as the impersonator; no second reload.
+  assert.equal(imp.active(), true)
+  await assert.rejects(imp.session(GM), (e) => /has ended/.test(e.message) && !e.ended)
 })
 
-test('stop clears it', () => {
-  const { imp } = setup([])
+test('1rq8z: another account signed in never gets the stored token; the session ends', async () => {
+  const { imp, storage, calls } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
+  imp.take('#impersonation_ticket=T')
+  await imp.session(GM)
+  assert.equal((await imp.session(GM)).sub, '7')
+  assert.equal((await imp.session(null)).sub, '7') // their own token has just run out: still theirs
+  await assert.rejects(imp.session(OTHER), (e) => e.ended === true)
+  await assert.rejects(imp.session(OTHER)) // the rest of this page: no call goes out as either
+  assert.equal(calls.length, 1)
+  assert.equal(storage.getItem('pt.impersonation'), null)
+  assert.equal(imp.takeEnded(), true)
+})
+
+test('1rq8z: another account joining an exchange in flight gets no token', async () => {
+  const { imp, storage } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
+  imp.take('#impersonation_ticket=T')
+  const [a, b] = await Promise.allSettled([imp.session(GM), imp.session(OTHER)])
+  assert.equal(a.value.sub, '7')
+  assert.equal(b.reason?.ended, true)
+  assert.equal(storage.getItem('pt.impersonation'), null)
+})
+
+test('an exchange that lands after the session ended does not bring it back', async () => {
+  const { imp, storage, advance } = setup([
+    [200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 1_900 }) }],
+    [200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_800 }) }],
+  ])
+  imp.take('#impersonation_ticket=T')
+  await imp.session(GM)
+  advance(880_000)
+  const [a, b] = await Promise.allSettled([imp.session(GM), imp.session(OTHER)])
+  assert.equal(a.status, 'rejected')
+  assert.equal(b.reason?.ended, true)
+  assert.equal(storage.getItem('pt.impersonation'), null)
+})
+
+test('stop drops it, and fails calls until the reload', async () => {
+  const { imp, storage } = setup([])
   imp.take('#impersonation_ticket=T')
   imp.stop()
-  assert.equal(imp.active(), false)
+  assert.equal(storage.getItem('pt.impersonation'), null)
+  assert.equal(imp.active(), true)
+  await assert.rejects(imp.session(GM), /stopped/)
+  assert.equal(imp.takeEnded(), false)
 })
