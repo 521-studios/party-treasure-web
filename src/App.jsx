@@ -49,12 +49,13 @@ function takeJoinLink() {
 const accountBase = config.authority && config.authority !== config.letsRollURL ? config.authority : null
 
 // A change on its way, a report being written, an invite link (it shows only once), the field
-// being typed in, or anything typed in a form. An open form isn't enough: some always are.
+// being typed in, a game picked to link to, or anything typed in a form. An open form isn't
+// enough: some always are.
 const unsaved = () =>
   underWay() ||
-  Boolean(document.querySelector('dialog[open], main input[readonly], .offer-form input:checked, .link-map')) ||
+  Boolean(document.querySelector('dialog[open], main input[readonly], .offer-form input:checked')) ||
   Boolean(document.activeElement?.matches('main input:not([type=search], [type=checkbox])')) ||
-  [...document.querySelectorAll('main form input:not([type=checkbox])')].some((el) => el.value.trim())
+  [...document.querySelectorAll('main form input:not([type=checkbox]), .link-game select')].some((el) => el.value.trim())
 
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
