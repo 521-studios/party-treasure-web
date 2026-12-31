@@ -11,9 +11,10 @@ function memStorage() {
 
 function setup(responses) {
   const calls = []
+  const storage = memStorage()
   let t = 1_000_000
   const imp = createImpersonation({
-    storage: memStorage(),
+    storage,
     clientId: 'party-treasure-web',
     tokenEndpoint: async () => 'https://auth/oauth/token',
     now: () => t,
@@ -23,7 +24,7 @@ function setup(responses) {
       return { ok: status === 200, status, json: async () => body }
     },
   })
-  return { imp, calls, advance: (ms) => (t += ms) }
+  return { imp, storage, calls, advance: (ms) => (t += ms) }
 }
 
 test('claims and ticketFrom', () => {
@@ -72,7 +73,7 @@ test('exchanges once, reuses until near expiry, then exchanges again', async () 
 })
 
 test('an ended session is dropped and reported once; other failures keep it', async () => {
-  const { imp } = setup([
+  const { imp, storage } = setup([
     [500, {}],
     [400, { error: 'invalid_grant', error_description: 'impersonation session has ended' }],
   ])
@@ -80,10 +81,25 @@ test('an ended session is dropped and reported once; other failures keep it', as
   await assert.rejects(imp.session('GM'), (e) => !e.ended)
   assert.equal(imp.active(), true)
   await assert.rejects(imp.session('GM'), /has ended/)
-  assert.equal(imp.active(), false)
+  assert.equal(storage.getItem('pt.impersonation'), null)
   assert.equal(imp.takeEnded(), true)
   assert.equal(imp.takeEnded(), false)
-  assert.equal(await imp.session('GM'), null)
+  // Until the reload, this page's calls fail rather than go out as the impersonator; no second reload.
+  assert.equal(imp.active(), true)
+  await assert.rejects(imp.session('GM'), (e) => /has ended/.test(e.message) && !e.ended)
+})
+
+test('1rq8z: another account signed in never gets the stored token; the session ends', async () => {
+  const { imp, storage, calls } = setup([[200, { access_token: jwt({ sub: '7', act: { sub: '1' }, exp: 2_000 }) }]])
+  imp.take('#impersonation_ticket=T')
+  await imp.session('GM', '1')
+  assert.equal((await imp.session('GM', '1')).sub, '7')
+  assert.equal((await imp.session(undefined, undefined)).sub, '7') // their own token has just run out: still theirs
+  await assert.rejects(imp.session('OTHER', '2'), (e) => e.ended === true)
+  await assert.rejects(imp.session('OTHER', '2')) // the rest of this page: no call goes out as either
+  assert.equal(calls.length, 1)
+  assert.equal(storage.getItem('pt.impersonation'), null)
+  assert.equal(imp.takeEnded(), true) // and the reload says so
 })
 
 test('stop clears it', () => {
