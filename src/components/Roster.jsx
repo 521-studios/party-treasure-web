@@ -127,6 +127,11 @@ function AddCharacter({ gameID, onAdded }) {
   )
 }
 
+// Whoever has the link can join, so data-report-hide keeps it out of a report's picture.
+export function InviteField({ link }) {
+  return <input readOnly value={link} aria-label="invite link" data-report-hide onFocus={(e) => e.target.select()} />
+}
+
 // GM: the party's one invite link. The API keeps only its hash, so the link shows
 // once, right after it's made; making a new one revokes the old.
 function InviteLink({ gameID }) {
@@ -202,7 +207,7 @@ function InviteLink({ gameID }) {
         <>
           <p>Send this to your players. Copy it now: it can’t be shown again.</p>
           <div className="invite-link">
-            <input readOnly value={link} aria-label="invite link" onFocus={(e) => e.target.select()} />
+            <InviteField link={link} />
             <button type="button" onClick={copy}>
               {copied ? 'Copied' : 'Copy'}
             </button>
