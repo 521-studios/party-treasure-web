@@ -28,12 +28,21 @@ const waiting = []
 async function inTurn(send, first) {
   if (busy < AT_ONCE) busy++
   else await new Promise((go) => (first ? waiting.unshift(go) : waiting.push(go)))
-  try {
-    return await send()
-  } finally {
+  let held = true
+  const free = () => {
+    if (!held) return
+    held = false
     const next = waiting.shift()
     if (next) next() // takes this place, so busy stays
     else busy--
+  }
+  // A lookup that never answers (a phone that lost its connection) mustn't hold up the rest.
+  const slow = setTimeout(free, 10000)
+  try {
+    return await send()
+  } finally {
+    clearTimeout(slow)
+    free()
   }
 }
 

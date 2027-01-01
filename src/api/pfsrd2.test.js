@@ -61,3 +61,28 @@ test('entry lookups go AT_ONCE at a time, one someone waits for goes next, and f
   await Promise.allSettled(Array.from({ length: 40 }, (_, i) => pfsrd2.entry(`j${i}`, opts)))
   assert.equal(most, AT_ONCE, 'every place was given back')
 })
+
+test('lookups that never answer give up their places after 10 s, once each (fldru)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const settle = () => new Promise((r) => setImmediate(r))
+  const hung = []
+  const opts = { tokenProvider: async () => 't', fetchImpl: () => new Promise((_, no) => hung.push(no)) }
+  const stuck = Promise.allSettled(Array.from({ length: AT_ONCE * 2 }, (_, i) => pfsrd2.entry(`h${i}`, opts)))
+  await settle()
+  t.mock.timers.tick(9999)
+  await settle()
+  assert.equal(hung.length, AT_ONCE)
+  t.mock.timers.tick(1)
+  await settle()
+  assert.equal(hung.length, AT_ONCE * 2, 'the next ones went')
+  hung.forEach((no) => no(new Error('offline'))) // the slow ones end too, and free nothing twice
+  await stuck
+  hung.length = 0
+  const after = Promise.allSettled(Array.from({ length: AT_ONCE + 5 }, (_, i) => pfsrd2.entry(`k${i}`, opts)))
+  await settle()
+  assert.equal(hung.length, AT_ONCE)
+  hung.forEach((no) => no(new Error('offline')))
+  await settle()
+  hung.forEach((no) => no(new Error('offline')))
+  await after
+})
