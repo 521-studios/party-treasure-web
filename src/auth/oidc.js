@@ -240,7 +240,7 @@ export async function getAccessToken() {
 // means signed out.
 export async function knownAccessToken() {
   const token = await getAccessToken()
-  if (token || !readUser()) return token
+  if (token || !readUser()?.refresh_token) return token
   if (impersonation.active()) throw new Error('the sign-in has expired') // never our own token in its place
   return refreshAccessToken()
 }

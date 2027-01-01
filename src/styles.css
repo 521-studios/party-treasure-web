@@ -1133,6 +1133,7 @@ html {
     --title-h: 0px;
   }
   .sticky-head:has(.closed-now) ~ .app .title-bar {
-    position: static;
+    position: relative; /* its menus are placed from it */
+    top: auto;
   }
 }

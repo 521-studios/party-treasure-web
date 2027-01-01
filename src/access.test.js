@@ -96,6 +96,7 @@ test('view: the invite pages first, then checking, then closed or the app', () =
   for (const s of ['open', 'closed', 'unknown']) assert.equal(at(s, { join: 'T' }), `${s},,true,false`)
   assert.equal(at('closed', { join: 'T', answer: { seen: { state: 'closed' }, invite: 'refused' } }), 'closed,refused,false,true')
   assert.equal(at('closed', { badLink: true }), 'closed,bad,false,true')
+  assert.equal(at('closed', { badLink: true, answer: { seen: { state: 'closed' }, invite: 'refused' } }), 'closed,refused,false,true')
   assert.equal(at('open', { badLink: true }), 'open,,false,false')
   assert.equal(at('unknown', { badLink: true }), 'unknown,,false,true')
 })
@@ -106,6 +107,7 @@ test("view: the Let's Roll sentence only on the signed-in closed page; the sign-
   assert.equal(line({ badLink: true }), null)
   assert.equal(line({ answer: { seen: { state: 'open', signedIn: true } } }), null)
   assert.equal(line({ status: 'signin', answer: { seen: { state: 'closed', signedIn: false } } }), null)
+  assert.match(line({ signedOut: true }), /Let's Roll game/) // signed in again since
   assert.match(line({ status: 'signin', signedOut: true, answer: { seen: { state: 'closed', signedIn: false } } }), /signed out of every/)
 })
 
