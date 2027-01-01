@@ -21,7 +21,7 @@ export default function ItemDetail({ item, isGM, gameID, chars, onItemChange, on
     setEntry(null)
     setError(null)
     pfsrd2
-      .entryFull(src.id)
+      .entryFull(src.id, { first: true })
       .then((e) => alive && setEntry(expectShape(e, 'object', 'the item lookup')))
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {

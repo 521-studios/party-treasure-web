@@ -113,7 +113,7 @@ export function IntakeLine({ line, disabled, onChange, onRemove }) {
     let alive = true
     // A failed lookup leaves no picker: the item releases as the base, and the line says so.
     pfsrd2
-      .entryFull(id)
+      .entryFull(id, { first: true })
       .then((e) => alive && onChange(entryFields(e)))
       .catch(() => alive && onChange({ variants: [], failed: true }))
     return () => {
