@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   getUser,
   getAccessToken,
+  knownAccessToken,
   login,
   logout,
   completeLogin,
@@ -18,7 +19,7 @@ import {
   userinfoEmail,
 } from './auth/oidc.js'
 import { ClosedNotice, ClosedPage } from '@521studios/access'
-import { access, enter } from './access.js'
+import { access, enter, view } from './access.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
 import { onNotOpen, underWay } from './api/client.js'
@@ -75,7 +76,10 @@ export default function App() {
   const [listErrors, setListErrors] = useState(null) // null until the list has loaded
   const [joinToken, setJoinToken] = useState(() => sessionStorage.getItem(JOIN_KEY))
   useEffect(() => {
-    const on = () => setJoinToken(sessionStorage.getItem(JOIN_KEY))
+    const on = () => {
+      setJoinToken(sessionStorage.getItem(JOIN_KEY))
+      setBadLink(false)
+    }
     window.addEventListener(JOIN_KEY, on)
     return () => window.removeEventListener(JOIN_KEY, on)
   }, [])
@@ -90,6 +94,10 @@ export default function App() {
   const [badLink, setBadLink] = useState(false) // came by an invite link that no longer works
   const [closedNow, setClosedNow] = useState(null) // closed while open here: '', or what became of Copy
   const booted = useRef(false)
+  const sub = useRef(null) // who signed in here, kept after they sign out
+  const showEmail = (u) => {
+    if (u && accountBase) userinfoEmail(u.access_token).then(setEmail, () => {})
+  }
   const ready = useRef(false) // boot is done: until then the callback page's user isn't final
 
   const select = (g) => {
@@ -164,21 +172,17 @@ export default function App() {
   useEffect(() => {
     if (status === 'loading') return
     let current = true
-    enter({ access, getToken: getAccessToken, refresh: refreshAccessToken, ask: party.askAccess, acting: impersonation.active(), join: joinToken }).then((g) => {
+    enter({ access, getToken: knownAccessToken, refresh: refreshAccessToken, ask: party.askAccess, acting: impersonation.active(), join: joinToken }).then((g) => {
       if (!current) return
       if (badLink && g.seen.state === 'open') setError(BAD_LINK)
-      setGate({ key: gateKey, seen: g.seen, invite: g.invite || (badLink && g.seen.state === 'closed' ? 'bad' : null) })
+      setGate({ key: gateKey, ...g })
     })
     return () => {
       current = false
     }
   }, [gateKey])
   useEffect(() => onNotOpen(() => setClosedNow((was) => was ?? '')), [])
-  const answered = gate.key === gateKey
-  const seen = answered ? gate.seen : access.checking
-  const invite = joinToken && status === 'signin' ? 'signed-out' : answered ? gate.invite : null
-  const joining = joinToken && status === 'authed' && seen.state !== 'checking' && !invite
-  const shut = Boolean(invite) || (seen.state !== 'open' && !joining)
+  const { seen, invite, joining, line, shut } = view({ status, join: joinToken, answer: gate.key === gateKey ? gate : null, checking: access.checking, badLink, signedOut })
   const cantJoin = (why) => {
     if (why !== 'bad') return setGate((g) => ({ ...g, invite: why }))
     setBadLink(true) // without the link, they may still get in by a Let's Roll game
@@ -192,7 +196,7 @@ export default function App() {
       .then(() => navigator.clipboard.writeText(text))
       .then(
         () => setClosedNow('Copied.'),
-        () => setClosedNow('Could not copy: select the text and copy it.'),
+        () => setClosedNow('Couldn’t copy. Select the text and copy it yourself.'),
       )
   }
 
@@ -260,7 +264,8 @@ export default function App() {
         // Not when there's a notice to show: the redirect would lose it.
         if (!impEnded && (await trySilentLogin())) return // redirecting to auth-service
         const user = await getUser()
-        if (user && accountBase) userinfoEmail(user.access_token).then(setEmail, () => {})
+        sub.current = user?.profile.sub
+        showEmail(user)
         const s = user ? await getImpersonation() : null
         if (s) {
           setImp({ sub: s.sub, email: null })
@@ -276,13 +281,14 @@ export default function App() {
     })()
     onRenewal(unsaved, setRenewing)
     return onUserChange((u) => {
-      if (ready.current) setStatus(u ? 'authed' : 'signin')
+      if (!ready.current) return
+      // Someone else signed in, in another tab: nothing on this page is theirs.
+      if (u && sub.current && u.profile.sub !== sub.current) return window.location.reload()
+      if (u && !sub.current) showEmail(u)
+      sub.current ??= u?.profile.sub
+      setStatus(u ? 'authed' : 'signin')
     })
   }, [])
-
-  let closedLine = null
-  if (signedOut && status === 'signin') closedLine = "You're signed out of every 521 Studios app in this browser."
-  else if (seen.state === 'closed' && seen.signedIn && !invite) closedLine = "Does your Let's Roll game use Party Treasure? Open it from the app menu in that game."
 
   return (
     <>
@@ -305,10 +311,10 @@ export default function App() {
           </p>
         ) : null}
         {closedNow !== null && !shut ? (
-          <>
+          <div className="closed-now">
             <ClosedNotice app="party-treasure" onCopy={copyTyped} />
-            <p className="copied" role="status">{closedNow}</p>
-          </>
+            <p role="status">{closedNow}</p>
+          </div>
         ) : null}
       </div>
       {shut ? (
@@ -318,7 +324,7 @@ export default function App() {
             seen={seen}
             email={imp ? imp.email : email}
             invite={invite}
-            line={closedLine}
+            line={line}
             onSignIn={() => login()}
             onSignUp={accountBase ? () => window.location.assign(`${accountBase}/signup`) : undefined}
             onSwitch={imp ? undefined : () => login({ switching: true })}
@@ -349,7 +355,7 @@ export default function App() {
 
           {status === 'authed' ? (
             <>
-              {joinToken ? (
+              {joining ? (
                 <JoinParty
                   key={joinToken}
                   token={joinToken}

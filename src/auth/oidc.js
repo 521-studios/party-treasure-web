@@ -10,7 +10,7 @@
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { RENEWED_KEY, SSO_TRIED_KEY, createSessionCheck, isNoSession, landing, mayRenew, shouldTrySilent } from './sso.js'
+import { RENEWED_KEY, SSO_TRIED_KEY, createRenewal, createSessionCheck, isNoSession, landing, mayRenew, shouldTrySilent } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -80,14 +80,7 @@ export const checkSession = createSessionCheck({
   lock,
 })
 
-// A new access token now, for a list of apps that may have changed since. Throws if there's none.
-export async function refreshAccessToken() {
-  const old = readUser()?.access_token
-  await checkSession(true)
-  const u = readUser()
-  if (!u || u.access_token === old) throw new Error('the sign-in was not renewed')
-  return u.access_token
-}
+export const refreshAccessToken = createRenewal({ readUser, check: checkSession })
 
 let timer
 function scheduleRefresh(u) {
@@ -241,4 +234,13 @@ export async function getAccessToken() {
   if (impersonation.active()) return (await getImpersonation())?.token ?? null
   const user = await getUser()
   return user ? user.access_token : null
+}
+
+// getAccessToken, but a sign-in that has expired and can't be renewed just now throws: null
+// means signed out.
+export async function knownAccessToken() {
+  const token = await getAccessToken()
+  if (token || !readUser()) return token
+  if (impersonation.active()) throw new Error('the sign-in has expired') // never our own token in its place
+  return refreshAccessToken()
 }

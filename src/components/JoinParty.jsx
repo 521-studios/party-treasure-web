@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
+import { shutBy } from '../access.js'
 import { ulid } from '../ulid.js'
 
 export const BAD_LINK = 'This invite link no longer works. Ask your GM for a new one.'
@@ -45,8 +46,7 @@ export default function JoinParty({ token, closed, onShut, onJoined, onCancel })
       .claimInvite({ token, ...body })
       .then((r) => onJoined(expectShape(r, 'object', 'the join').party))
       .catch((e) => {
-        const shut = { invite_refused: 'refused', invite_failed: 'failed' }[e?.body?.error]
-        if (shut) return onShut(shut)
+        if (shutBy(e)) return onShut(shutBy(e))
         setError(errorMessage(e))
         setBusy(false)
       })

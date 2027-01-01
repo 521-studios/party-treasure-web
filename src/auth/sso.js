@@ -67,3 +67,12 @@ export function createSessionCheck({ getUser, refresh, removeUser, renew, fresh,
       }
     })
 }
+
+// A new access token now, for a list of apps that may have changed since. Throws if there's none.
+export const createRenewal = ({ readUser, check }) => async () => {
+  const old = readUser()?.access_token
+  await check(true)
+  const u = readUser()
+  if (!u || u.access_token === old) throw new Error('the sign-in was not renewed')
+  return u.access_token
+}

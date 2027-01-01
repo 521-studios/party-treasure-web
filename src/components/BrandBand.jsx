@@ -3,7 +3,7 @@ import { ReportButton } from '@521studios/report-a-problem'
 import '@521studios/report-a-problem/style.css'
 import { callReports } from '../api/reports.js'
 import Menu from './Menu.jsx'
-import { appLinks, accountLinks } from '../links.js'
+import { adminLink, appLinks, accountLinks } from '../links.js'
 import { initials } from '../treasure.js'
 
 // The shared orange band every 521 app carries (okpe, TEAM.md "Design: common patterns"):
@@ -25,7 +25,7 @@ export default function BrandBand({ config, accountBase, campaign, signedIn, ema
           </>
         }
       >
-        <AppRows apps={apps} accountHref={account[0]?.href} adminHref={accountBase && !imp && can('admin') ? `${accountBase}/admin` : null} />
+        <AppRows apps={apps} accountHref={account[0]?.href} adminHref={adminLink({ accountBase, imp, can })} />
       </Menu>
       {signedIn ? (
         <div className="band-right">

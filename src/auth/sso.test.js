@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { RENEWED_KEY, SSO_TRIED_KEY, landing, mayRenew, shouldTrySilent, isNoSession, isSessionEnded, createSessionCheck } from './sso.js'
+import { RENEWED_KEY, SSO_TRIED_KEY, landing, mayRenew, shouldTrySilent, isNoSession, isSessionEnded, createRenewal, createSessionCheck } from './sso.js'
 
 const store = (v) => ({ getItem: (k) => (k === SSO_TRIED_KEY ? v : null) })
 const base = { enabled: true, signedIn: false, path: '/', storage: store(null) }
@@ -151,4 +151,14 @@ test('a forced check refreshes a token that is still new (04mpl.8)', async () =>
   assert.equal(s.refreshes, 0)
   await s.check(true)
   assert.equal(s.refreshes, 1)
+})
+
+test('a renewal answers the new token, and throws if there is none (04mpl.8)', async () => {
+  const renew = (after) => {
+    let u = { access_token: 'old' }
+    return createRenewal({ readUser: () => u, check: async (force) => { assert.equal(force, true); u = after } })()
+  }
+  assert.equal(await renew({ access_token: 'new' }), 'new')
+  await assert.rejects(renew({ access_token: 'old' }))
+  await assert.rejects(renew(null)) // signed out meanwhile
 })

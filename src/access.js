@@ -14,7 +14,8 @@ export async function enter({ access, getToken, refresh, ask, acting, join }) {
   let token
   try {
     token = await getToken()
-  } catch {
+  } catch (e) {
+    console.warn('could not read the sign-in', e)
     return unknown(access.checking)
   }
   if (!token) return { seen: await access.check() }
@@ -28,6 +29,24 @@ export async function enter({ access, getToken, refresh, ask, acting, join }) {
     const now = answer === 'yes' ? await access.check(who) : seen
     return now.state === 'open' ? { seen: now } : unknown(seen)
   } catch (e) {
-    return e?.body?.error === 'invite_failed' ? { seen, invite: 'failed' } : unknown(seen)
+    console.warn('could not ask to be let in', e)
+    return shutBy(e) ? { seen, invite: shutBy(e) } : unknown(seen)
   }
+}
+
+// Which invite page an API error means, or null when it isn't about being let in.
+export const shutBy = (e) => ({ invite_refused: 'refused', invite_failed: 'failed' })[e?.body?.error] ?? null
+
+// What the page shows, from enter()'s answer (null: not answered yet). join is an invite
+// link's token: its pages come before the closed page, and the join page lets people in.
+export function view({ status, join, answer, checking, badLink, signedOut }) {
+  const seen = answer?.seen ?? checking
+  let invite = answer?.invite ?? null
+  if (join && status === 'signin') invite = 'signed-out'
+  else if (!invite && badLink && seen.state === 'closed') invite = 'bad'
+  const joining = Boolean(join) && status === 'authed' && seen.state !== 'checking' && !invite
+  let line = null
+  if (signedOut && status === 'signin') line = "You're signed out of every 521 Studios app in this browser."
+  else if (seen.state === 'closed' && seen.signedIn && !invite) line = "Does your Let's Roll game use Party Treasure? Open it from the app menu in that game."
+  return { seen, invite, joining, line, shut: Boolean(invite) || (seen.state !== 'open' && !joining) }
 }

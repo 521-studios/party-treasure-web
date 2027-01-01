@@ -25,3 +25,6 @@ export function accountLinks({ accountBase, clientId, returnTo }) {
     { name: 'API tokens', href: `${url}#tokens` },
   ]
 }
+
+// auth-service's admin pages, for admins as themselves; null for everyone else.
+export const adminLink = ({ accountBase, imp, can }) => (accountBase && !imp && can('admin') ? `${accountBase}/admin` : null)

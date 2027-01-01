@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appLinks, accountLinks } from './links.js'
+import { adminLink, appLinks, accountLinks } from './links.js'
 
 const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', labURL: 'https://lab', rulesURL: 'https://rules', can: () => true }
 
@@ -38,4 +38,12 @@ test('apps this person can\'t see are left out, this one too; the order stays (0
   const can = (name) => ['rules-reference', 'lets-roll'].includes(name)
   assert.deepEqual(appLinks({ ...urls, can }).map((r) => r.name), ["Let's Roll", 'Rules reference'])
   assert.deepEqual(appLinks({ ...urls, can: () => false }), [])
+})
+
+test('Admin: for admins only, not while acting as someone, and only where auth-service is', () => {
+  const can = (n) => n === 'admin'
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: null, can }), 'https://auth/admin')
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: null, can: () => false }), null)
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: { sub: 'x' }, can }), null)
+  assert.equal(adminLink({ accountBase: null, imp: null, can }), null)
 })
