@@ -11,19 +11,22 @@ import {
   onRenewal,
   onUserChange,
   renewSignIn,
+  refreshAccessToken,
   impersonation,
   getImpersonation,
   stopImpersonation,
   userinfoEmail,
 } from './auth/oidc.js'
+import { ClosedNotice, ClosedPage } from '@521studios/access'
+import { access, enter } from './access.js'
 import { config } from './config.js'
 import { setTokenProvider } from './api/token.js'
-import { underWay } from './api/client.js'
+import { onNotOpen, underWay } from './api/client.js'
 import CampaignList, { CampaignMenu } from './components/CampaignList.jsx'
 import BrandBand from './components/BrandBand.jsx'
 import { headRef } from './sticky.js'
 import TreasureView from './components/TreasureView.jsx'
-import JoinParty from './components/JoinParty.jsx'
+import JoinParty, { BAD_LINK } from './components/JoinParty.jsx'
 import { campaignParam, campaignHref } from './url.js'
 import { party } from './api/party.js'
 import { errorMessage, expectShape } from './api/errors.js'
@@ -57,6 +60,13 @@ const unsaved = () =>
   Boolean(document.activeElement?.matches('main input:not([type=search], [type=checkbox])')) ||
   [...document.querySelectorAll('main form input:not([type=checkbox]), .link-game select')].some((el) => el.value.trim())
 
+// What's typed on the page, for someone whose changes are no longer saved.
+const typed = () =>
+  [...document.querySelectorAll('main input:not([type=checkbox], [type=radio], [type=search]), main textarea')]
+    .filter((el) => el.value.trim())
+    .map((el) => `${(el.getAttribute('aria-label') || el.labels?.[0]?.textContent || 'Text').trim()}: ${el.value}`)
+    .join('\n')
+
 export default function App() {
   const [status, setStatus] = useState('loading') // loading | signin | authed
   const [error, setError] = useState(null)
@@ -75,7 +85,12 @@ export default function App() {
   const [signedOut, setSignedOut] = useState(false) // landed here from Sign out: say it ended every 521 app
   const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
   const [renewing, setRenewing] = useState(false) // the sign-in needs renewing, and there's unsaved work
+  const [gate, setGate] = useState({}) // enter()'s answer, and the question it answers (key)
+  const [asked, setAsked] = useState(0) // Try again
+  const [badLink, setBadLink] = useState(false) // came by an invite link that no longer works
+  const [closedNow, setClosedNow] = useState(null) // closed while open here: '', or what became of Copy
   const booted = useRef(false)
+  const ready = useRef(false) // boot is done: until then the callback page's user isn't final
 
   const select = (g) => {
     const id = String(g.id)
@@ -144,16 +159,53 @@ export default function App() {
     switchCampaign()
   }
 
-  // Once signed in. A party opened meanwhile (create or join) is kept: the list may predate it.
+  // Is Party Treasure open to this person? Until this question is answered, nothing is said.
+  const gateKey = [status, joinToken, asked].join()
+  useEffect(() => {
+    if (status === 'loading') return
+    let current = true
+    enter({ access, getToken: getAccessToken, refresh: refreshAccessToken, ask: party.askAccess, acting: impersonation.active(), join: joinToken }).then((g) => {
+      if (!current) return
+      if (badLink && g.seen.state === 'open') setError(BAD_LINK)
+      setGate({ key: gateKey, seen: g.seen, invite: g.invite || (badLink && g.seen.state === 'closed' ? 'bad' : null) })
+    })
+    return () => {
+      current = false
+    }
+  }, [gateKey])
+  useEffect(() => onNotOpen(() => setClosedNow((was) => was ?? '')), [])
+  const answered = gate.key === gateKey
+  const seen = answered ? gate.seen : access.checking
+  const invite = joinToken && status === 'signin' ? 'signed-out' : answered ? gate.invite : null
+  const joining = joinToken && status === 'authed' && seen.state !== 'checking' && !invite
+  const shut = Boolean(invite) || (seen.state !== 'open' && !joining)
+  const cantJoin = (why) => {
+    if (why !== 'bad') return setGate((g) => ({ ...g, invite: why }))
+    setBadLink(true) // without the link, they may still get in by a Let's Roll game
+    endJoin()
+  }
+  const retry = () => (joinToken ? setGate((g) => ({ ...g, invite: null })) : setAsked((n) => n + 1))
+  const copyTyped = () => {
+    const text = typed()
+    if (!text) return setClosedNow('There’s no typed text on this page.')
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
+      .then(
+        () => setClosedNow('Copied.'),
+        () => setClosedNow('Could not copy: select the text and copy it.'),
+      )
+  }
+
+  // Once signed in and let in. A party opened meanwhile (create or join) is kept: the list may predate it.
   const listed = useRef(false)
   useEffect(() => {
-    if (status !== 'authed' || listed.current) return
+    if (status !== 'authed' || seen.state !== 'open' || listed.current) return
     listed.current = true
     loadParties(party.listGames, party.listParties, errorMessage).then(({ list, errors }) => {
       setGames((gs) => keepOpened(list, gs))
       setListErrors(errors)
     })
-  }, [status])
+  }, [status, seen.state])
 
   useEffect(() => {
     document.title = campaign ? `${campaign.name} · Party Treasure` : 'Party Treasure'
@@ -214,17 +266,23 @@ export default function App() {
           setImp({ sub: s.sub, email: null })
           userinfoEmail(s.token).then((e) => setImp((i) => i && { ...i, email: e }), () => {})
         }
+        ready.current = true
         setStatus(user ? 'authed' : 'signin')
       } catch (e) {
+        ready.current = true
         setError(e?.message || String(e))
         setStatus('signin')
       }
     })()
     onRenewal(unsaved, setRenewing)
     return onUserChange((u) => {
-      setStatus(u ? 'authed' : 'signin')
+      if (ready.current) setStatus(u ? 'authed' : 'signin')
     })
   }, [])
+
+  let closedLine = null
+  if (signedOut && status === 'signin') closedLine = "You're signed out of every 521 Studios app in this browser."
+  else if (seen.state === 'closed' && seen.signedIn && !invite) closedLine = "Does your Let's Roll game use Party Treasure? Open it from the app menu in that game."
 
   return (
     <>
@@ -237,7 +295,7 @@ export default function App() {
             <button onClick={stopImpersonation}>Stop</button>
           </div>
         ) : null}
-        <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} onSignOut={() => logout()} />
+        <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} can={seen.can} onSignOut={() => logout()} />
         {renewing ? (
           <p className="renew" role="alert">
             Your sign-in has run out, so changes may not save. Renewing it reloads the page: copy anything you haven’t saved first.{' '}
@@ -246,64 +304,86 @@ export default function App() {
             </button>
           </p>
         ) : null}
-      </div>
-      <main className="app">
-        {error ? <p className="error" role="alert">{error}</p> : null}
-        {deleted && !campaign ? (
-          <p className="notice" role="status">
-            Deleted {deleted.name}. Restorable for 30 days.{' '}
-            <button type="button" disabled={deleted.busy} onClick={undoDelete}>
-              {deleted.busy ? 'Restoring…' : 'Restore'}
-            </button>
-          </p>
-        ) : null}
-
-        {status === 'loading' ? <p className="muted">Loading…</p> : null}
-
-        {status === 'signin' ? (
-          <div className="signin">
-            {signedOut ? <p className="muted">You’re signed out of every 521 Studios app in this browser.</p> : null}
-            <p>{joinToken ? 'Sign in to join the party you were invited to.' : 'Sign in to view your party’s treasure.'}</p>
-            <button className="campaign" style={{ maxWidth: '12rem' }} onClick={() => login()}>
-              Sign in
-            </button>
-          </div>
-        ) : null}
-
-        {status === 'authed' ? (
+        {closedNow !== null && !shut ? (
           <>
-            {joinToken ? (
-              <JoinParty
-                key={joinToken}
-                token={joinToken}
-                onJoined={(p) => {
-                  endJoin()
-                  openParty(p)
-                }}
-                onCancel={endJoin}
-              />
-            ) : (
-              <>
-                {campaign ? (
-                  <TreasureView
-                    gameID={campaign.id}
-                    name={campaign.name}
-                    isGM={!!campaign.am_gm}
-                    stub={campaign.stub}
-                    switcher={<CampaignMenu parties={games} current={campaign} onSelect={select} onAll={switchCampaign} />}
-                    onLeft={leftParty}
-                    linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
-                    onLinked={linked}
-                    onDeleted={deletedParty}
-                  />
-                ) : (
-                  <CampaignList parties={listErrors ? games : null} errors={listErrors || []} onSelect={select} onCreated={openParty} onRestored={restoredParty} />
-                )}
-              </>
-            )}
+            <ClosedNotice app="party-treasure" onCopy={copyTyped} />
+            <p className="copied" role="status">{closedNow}</p>
           </>
         ) : null}
-      </main>
+      </div>
+      {shut ? (
+        <>
+          {error ? <p className="error shut-error" role="alert">{error}</p> : null}
+          <ClosedPage
+            seen={seen}
+            email={imp ? imp.email : email}
+            invite={invite}
+            line={closedLine}
+            onSignIn={() => login()}
+            onSignUp={accountBase ? () => window.location.assign(`${accountBase}/signup`) : undefined}
+            onSwitch={imp ? undefined : () => login({ switching: true })}
+            onRetry={retry}
+          />
+        </>
+      ) : (
+        <main className="app">
+          {error ? <p className="error" role="alert">{error}</p> : null}
+          {deleted && !campaign ? (
+            <p className="notice" role="status">
+              Deleted {deleted.name}. Restorable for 30 days.{' '}
+              <button type="button" disabled={deleted.busy} onClick={undoDelete}>
+                {deleted.busy ? 'Restoring…' : 'Restore'}
+              </button>
+            </p>
+          ) : null}
+
+          {status === 'signin' ? (
+            <div className="signin">
+              {signedOut ? <p className="muted">You’re signed out of every 521 Studios app in this browser.</p> : null}
+              <p>Sign in to view your party’s treasure.</p>
+              <button className="campaign" style={{ maxWidth: '12rem' }} onClick={() => login()}>
+                Sign in
+              </button>
+            </div>
+          ) : null}
+
+          {status === 'authed' ? (
+            <>
+              {joinToken ? (
+                <JoinParty
+                  key={joinToken}
+                  token={joinToken}
+                  closed={seen.state === 'closed'}
+                  onShut={cantJoin}
+                  onJoined={(p) => {
+                    endJoin()
+                    openParty(p)
+                  }}
+                  onCancel={endJoin}
+                />
+              ) : (
+                <>
+                  {campaign ? (
+                    <TreasureView
+                      gameID={campaign.id}
+                      name={campaign.name}
+                      isGM={!!campaign.am_gm}
+                      stub={campaign.stub}
+                      switcher={<CampaignMenu parties={games} current={campaign} onSelect={select} onAll={switchCampaign} />}
+                      onLeft={leftParty}
+                      linkGames={(games || []).filter((g) => !g.stub && g.am_gm)}
+                      onLinked={linked}
+                      onDeleted={deletedParty}
+                    />
+                  ) : (
+                    <CampaignList parties={listErrors ? games : null} errors={listErrors || []} onSelect={select} onCreated={openParty} onRestored={restoredParty} />
+                  )}
+                </>
+              )}
+            </>
+          ) : null}
+        </main>
+      )}
     </>
   )
 }

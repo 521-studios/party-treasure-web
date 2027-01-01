@@ -50,12 +50,13 @@ const FRESH_SECONDS = 15 * 60 - 5
 // invalid_grant means the SSO session ended (a sign-out in any 521 app) or our token was lost:
 // renew(user) finds out which, and answers false if it can't. Then sign out here too.
 // Any other error keeps the user and asks for a retry (a tab in view never fires a focus).
+// force: refresh however new the token is, for a list of apps that may just have changed.
 export function createSessionCheck({ getUser, refresh, removeUser, renew, fresh, retry, lock, now = () => Date.now() }) {
-  return () =>
+  return (force = false) =>
     lock(async () => {
       const u = await getUser()
       if (!u?.refresh_token) return // none: signinSilent would try an iframe, which we don't serve
-      if (u.expires_at - now() / 1000 > FRESH_SECONDS) return fresh(u)
+      if (!force && u.expires_at - now() / 1000 > FRESH_SECONDS) return fresh(u)
       try {
         await refresh()
       } catch (e) {

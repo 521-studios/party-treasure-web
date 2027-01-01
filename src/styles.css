@@ -1108,3 +1108,17 @@ html {
     letter-spacing: 0;
   }
 }
+
+/* ── Closed page (04mpl.8): its looks come with @521studios/access ───────── */
+.shut-error {
+  margin: 1rem clamp(16px, 3vw, 40px) 0;
+}
+.sticky-head .access-notice {
+  margin: 0;
+  padding-inline: 20px;
+}
+.copied {
+  margin: 0;
+  padding: 0 20px;
+  background: #2e2020;
+}

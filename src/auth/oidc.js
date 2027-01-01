@@ -80,10 +80,19 @@ export const checkSession = createSessionCheck({
   lock,
 })
 
+// A new access token now, for a list of apps that may have changed since. Throws if there's none.
+export async function refreshAccessToken() {
+  const old = readUser()?.access_token
+  await checkSession(true)
+  const u = readUser()
+  if (!u || u.access_token === old) throw new Error('the sign-in was not renewed')
+  return u.access_token
+}
+
 let timer
 function scheduleRefresh(u) {
   clearTimeout(timer)
-  if (u?.expires_at) timer = setTimeout(checkSession, Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
+  if (u?.expires_at) timer = setTimeout(() => checkSession(), Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
 }
 // A refresh that failed but didn't end the session (offline, 5xx): retry, backing off
 // 30 s, 1 min, 2 min … up to 5 min. A refresh that lands resets it.
@@ -91,7 +100,7 @@ let backoff = 30_000
 function scheduleRetry() {
   console.warn(`token refresh failed; retrying in ${backoff / 1000} s`)
   clearTimeout(timer)
-  timer = setTimeout(checkSession, backoff)
+  timer = setTimeout(() => checkSession(), backoff)
   backoff = Math.min(backoff * 2, 5 * 60_000)
 }
 userManager.events.addUserLoaded((u) => {
@@ -138,8 +147,9 @@ export function onUserChange(cb) {
 
 // The current query (e.g. ?campaign=) rides along as OIDC state, so a link
 // opened signed-out lands on the same campaign after sign-in.
-export function login() {
-  return userManager.signinRedirect({ state: window.location.search })
+// switching asks for the password again: without it the same account comes straight back.
+export function login({ switching = false } = {}) {
+  return userManager.signinRedirect({ state: window.location.search, ...(switching ? { prompt: 'login' } : {}) })
 }
 
 // On load with no one signed in: a top-level prompt=none redirect, once per tab.

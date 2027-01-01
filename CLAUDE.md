@@ -17,7 +17,7 @@ party-treasure-web/
 │   │                   #   LinkGame (GM links a stub to a Let's Roll game)
 │   ├── treasure.js     # pure helpers (labels, owners/grouping, balances, refSource) — tested
 │   ├── parties.js      # stub-party helpers (merge lists, invite fragment, roster shape) — tested
-│   └── App.jsx         # loading → signin → (join) → party select → TreasureView
+│   └── App.jsx         # (closed page) → signin → (join) → party select → TreasureView
 ├── terraform/          # SPA S3 bucket (app layer; infra-frontend owns the edge)
 ├── scripts/            # upload-site.sh, invalidate.sh
 └── .github/workflows/  # ci.yml (build+test+tf+shellcheck), deploy.yml (guarded CD)
@@ -30,6 +30,13 @@ Every party-treasure call goes through `src/api/client.js`: bearer in
 The SPA never calls lets-roll itself (6gju.15): its games and rosters come from
 party-treasure-api. GM vs player comes from the
 party's `am_gm`.
+
+Closed to strangers (04mpl.8, 521-architect admin-app.md §3): `src/access.js` decides what someone
+sees before anything else shows, with 521-auth's package (`@521studios/access`, pinned by commit):
+the `apps` list in their token, one forced renewal, then `POST /access` for players of a Let's Roll
+game that uses Party Treasure. Not known is never shown as closed. An invite link's page comes
+first. A page already open is never replaced: a refused change shows a notice above it. The app menu
+shows only what `seen.can` allows. Undoing it: party-treasure-api goes back first.
 
 Report a problem (tpp4w.5.1): the button is report-service's package, pinned by commit; its calls
 go through `src/api/reports.js`. Mark anything that shows an email `data-report-hide`. On only where

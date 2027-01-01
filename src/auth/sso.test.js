@@ -144,3 +144,11 @@ test('a refusal of a token that has been replaced since keeps the new one', asyn
   await checking
   assert.deepEqual([s.renewals, s.removed, s.fresh, s.user.refresh_token], [0, 0, 1, 'new'])
 })
+
+test('a forced check refreshes a token that is still new (04mpl.8)', async () => {
+  const s = harness({ expiresIn: 15 * 60 })
+  await s.check()
+  assert.equal(s.refreshes, 0)
+  await s.check(true)
+  assert.equal(s.refreshes, 1)
+})

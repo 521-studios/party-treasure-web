@@ -91,6 +91,10 @@ export const party = {
   makeInvite: (gameID, opts) => request('PUT', `/api/party/parties/${gameID}/invite`, { body: {}, ...opts }),
   revokeInvite: (gameID, opts) => request('DELETE', `/api/party/parties/${gameID}/invite`, opts),
 
+  // For someone Party Treasure is closed to: a player in a Let's Roll game that uses it is
+  // let in. → { access: 'yes' | 'no' | 'refused' }; a 503 is not known (04mpl.8).
+  askAccess: (opts) => request('POST', '/api/party/access', opts),
+
   // Joining: lookupInvite → { party, characters } (the unclaimed ones and the
   // caller's own); claimInvite body = { token, character_id } or { token, name,
   // client_ulid } → { party, character }. A bad or revoked token is a 404.
