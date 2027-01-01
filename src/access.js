@@ -8,12 +8,14 @@ export const access = createAccess({ app: 'party-treasure', authority: config.au
 // What to show this person: { seen, invite? }, as <ClosedPage> takes them. Never throws.
 // Someone it's closed to may still play in a Let's Roll game that uses it: ask() (POST
 // /access) lets them in. Not with an invite link, whose own page comes first, nor while
-// acting as someone, whose token can't be renewed either.
-export async function enter({ access, getToken, refresh, ask, acting, join }) {
+// acting as someone, whose token can't be renewed either. Once they're let in, by ask() or an
+// accepted invite (joined), only a new token says so, and access.check() won't renew a recent one.
+export async function enter({ access, getToken, refresh, ask, acting, join, joined }) {
   const unknown = (seen) => ({ seen: { ...seen, state: 'unknown' } })
   let token
   try {
     token = await getToken()
+    if (token && joined && !acting) token = await refresh()
   } catch (e) {
     console.warn('could not read the sign-in', e)
     return unknown(access.checking)
@@ -26,7 +28,7 @@ export async function enter({ access, getToken, refresh, ask, acting, join }) {
     const answer = (await ask())?.access
     if (answer === 'no') return { seen }
     if (answer === 'refused') return { seen, invite: 'refused' }
-    const now = answer === 'yes' ? await access.check(who) : seen
+    const now = answer === 'yes' ? await access.check({ token: await refresh(), refresh }) : seen
     return now.state === 'open' ? { seen: now } : unknown(seen)
   } catch (e) {
     console.warn('could not ask to be let in', e)

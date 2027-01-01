@@ -92,12 +92,13 @@ export default function App() {
   const [gate, setGate] = useState({}) // enter()'s answer, and the question it answers (key)
   const [asked, setAsked] = useState(0) // Try again
   const [badLink, setBadLink] = useState(false) // came by an invite link that no longer works
-  const [closedNow, setClosedNow] = useState(null) // closed while open here: '', or what became of Copy
+  const [closedNow, setClosedNow] = useState(false) // closed while open here
   const booted = useRef(false)
   const sub = useRef(null) // who signed in here, kept after they sign out
   const showEmail = (u) => {
     if (u && accountBase) userinfoEmail(u.access_token).then(setEmail, () => {})
   }
+  const joined = useRef(false) // let in by an invite, and no token says so yet
   const ready = useRef(false) // boot is done: until then the callback page's user isn't final
 
   const select = (g) => {
@@ -172,8 +173,9 @@ export default function App() {
   useEffect(() => {
     if (status === 'loading') return
     let current = true
-    enter({ access, getToken: knownAccessToken, refresh: refreshAccessToken, ask: party.askAccess, acting: impersonation.active(), join: joinToken }).then((g) => {
+    enter({ access, getToken: knownAccessToken, refresh: refreshAccessToken, ask: party.askAccess, acting: impersonation.active(), join: joinToken, joined: joined.current }).then((g) => {
       if (!current) return
+      if (g.seen.state === 'open') joined.current = false
       if (badLink && g.seen.state === 'open') setError(BAD_LINK)
       setGate({ key: gateKey, ...g })
     })
@@ -181,7 +183,7 @@ export default function App() {
       current = false
     }
   }, [gateKey])
-  useEffect(() => onNotOpen(() => setClosedNow((was) => was ?? '')), [])
+  useEffect(() => onNotOpen(() => setClosedNow(true)), [])
   const { seen, invite, joining, line, shut } = view({ status, join: joinToken, answer: gate.key === gateKey ? gate : null, checking: access.checking, badLink, signedOut })
   const cantJoin = (why) => {
     if (why !== 'bad') return setGate((g) => ({ ...g, invite: why }))
@@ -189,16 +191,6 @@ export default function App() {
     endJoin()
   }
   const retry = () => (joinToken ? setGate((g) => ({ ...g, invite: null })) : setAsked((n) => n + 1))
-  const copyTyped = () => {
-    const text = typed()
-    if (!text) return setClosedNow('There’s no typed text on this page.')
-    Promise.resolve()
-      .then(() => navigator.clipboard.writeText(text))
-      .then(
-        () => setClosedNow('Copied.'),
-        () => setClosedNow('Couldn’t copy. Select the text and copy it yourself.'),
-      )
-  }
 
   // Once signed in and let in. A party opened meanwhile (create or join) is kept: the list may predate it.
   const listed = useRef(false)
@@ -310,12 +302,7 @@ export default function App() {
             </button>
           </p>
         ) : null}
-        {closedNow !== null && !shut ? (
-          <div className="closed-now">
-            <ClosedNotice app="party-treasure" onCopy={copyTyped} />
-            <p role="status">{closedNow}</p>
-          </div>
-        ) : null}
+        {closedNow && !shut ? <ClosedNotice app="party-treasure" unsaved={typed} /> : null}
       </div>
       {shut ? (
         <>
@@ -362,6 +349,7 @@ export default function App() {
                   closed={seen.state === 'closed'}
                   onShut={cantJoin}
                   onJoined={(p) => {
+                    joined.current = seen.state !== 'open'
                     endJoin()
                     openParty(p)
                   }}

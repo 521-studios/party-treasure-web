@@ -5,25 +5,26 @@ import { enter, shutBy, view } from './access.js'
 import { ApiError, onNotOpen, request } from './api/client.js'
 import { errorMessage } from './api/errors.js'
 
-const token = (apps) => `h.${btoa(JSON.stringify({ apps }))}.s`
-const CLOSED = token(['rules-reference'])
-const OPEN = token(['party-treasure'])
+let made = 0
+const token = (apps, age) => `h.${btoa(JSON.stringify({ sub: 'p', apps, iat: Date.now() / 1000 - age, n: made++ }))}.s`
+const CLOSED = ['rules-reference']
+const OPEN = ['party-treasure']
 const fail = (status, error) => async () => {
   throw new ApiError(status, { error })
 }
 
-// One visit: which of refresh and ask were called, and what the page shows.
-async function visit({ now = CLOSED, renewed = [CLOSED], ask, ...rest }) {
+// One visit, with a token of this age (seconds): which of refresh and ask were called, and what the page shows.
+async function visit({ now = CLOSED, renewed = [CLOSED], age = 600, ask, ...rest }) {
   const calls = []
   const left = [...renewed]
   const access = createAccess({ app: 'party-treasure', authority: 'https://auth', storage: null, fetch: async () => Response.json({ apps: ['rules-reference'] }) })
   const { seen, invite } = await enter({
     access,
-    getToken: async () => now,
+    getToken: async () => now && token(now, age),
     refresh: async () => {
       calls.push('refresh')
       if (!left.length) throw new Error('offline')
-      return left.shift()
+      return token(left.shift(), 0)
     },
     ask: async () => {
       calls.push('ask')
@@ -46,6 +47,13 @@ test('signed out: the public list', async () => {
 
 test("a player in a Let's Roll game that uses it is let in, and the token renewed again", async () => {
   assert.deepEqual(await visit({ renewed: [CLOSED, OPEN], ask: answers('yes') }), ['open', null, 'refresh,ask,refresh'])
+})
+
+test('let in seconds after signing in, when access.check renews nothing by itself', async () => {
+  assert.deepEqual(await visit({ age: 1, renewed: [OPEN], ask: answers('yes') }), ['open', null, 'ask,refresh'])
+  assert.deepEqual(await visit({ age: 1, renewed: [OPEN], joined: true }), ['open', null, 'refresh'])
+  assert.deepEqual(await visit({ age: 1, renewed: [], joined: true }), ['unknown', null, 'refresh'])
+  assert.deepEqual(await visit({ age: 1, joined: true, acting: true }), ['closed', null, ''])
 })
 
 test('closed only when the API says no; a refusal and failures have their own pages', async () => {
