@@ -18,11 +18,30 @@ function idPath(id) {
 // Item content types, shared by the item suggest/trait/facet queries.
 const ITEM_TYPES = ['equipment', 'weapons', 'armor', 'shields']
 
+// The rules API runs one copy of itself per request in flight, and a big treasure list asks for
+// hundreds of entries, so this many go at a time. { first: true } goes next: someone is waiting
+// for that one. (fldru)
+// ponytail: a party left mid-load still finishes its lookups; drop them if that's ever slow.
+export const AT_ONCE = 16
+let busy = 0
+const waiting = []
+async function inTurn(send, first) {
+  if (busy < AT_ONCE) busy++
+  else await new Promise((go) => (first ? waiting.unshift(go) : waiting.push(go)))
+  try {
+    return await send()
+  } finally {
+    const next = waiting.shift()
+    if (next) next() // takes this place, so busy stays
+    else busy--
+  }
+}
+
 // GET an entry. An older ref may hold only a game_id, which an item can share with a trait
 // or spell: the API then answers 409 with both. Every row here is an item, so the one
 // candidate that is an item is meant; two items sharing an id stay an error, never a guess. (nchoz)
-async function getEntry(id, suffix, opts) {
-  const get = (i) => request('GET', `/api/pfsrd2/entries/${idPath(i)}${suffix}`, opts)
+async function getEntry(id, suffix, { first, ...opts }) {
+  const get = (i) => inTurn(() => request('GET', `/api/pfsrd2/entries/${idPath(i)}${suffix}`, opts), first)
   try {
     return await get(id)
   } catch (e) {

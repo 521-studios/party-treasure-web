@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pfsrd2 } from './pfsrd2.js'
+import { AT_ONCE, pfsrd2 } from './pfsrd2.js'
 
 test('entry GETs the index row, keeping the raw colon in the game id', async () => {
   const calls = []
@@ -35,4 +35,29 @@ test('a game_id shared by two kinds of record loads the item; two items sharing 
     await assert.rejects(pfsrd2.entryFull(id, opts), { status: 409 })
     assert.equal(calls.length, 1, 'nothing guessed')
   }
+})
+
+test('entry lookups go AT_ONCE at a time, one someone waits for goes next, and failures free their place (fldru)', async () => {
+  const sent = []
+  let inFlight = 0
+  let most = 0
+  const fetchImpl = async (url) => {
+    const n = sent.push(url.split('/')[4])
+    most = Math.max(most, ++inFlight)
+    await new Promise((r) => setTimeout(r, 1))
+    inFlight--
+    if (n % 3 === 0) throw new Error('offline')
+    return { ok: true, status: 200, text: async () => '{}' }
+  }
+  const opts = { tokenProvider: async () => 't', fetchImpl }
+  const asked = Array.from({ length: 50 }, (_, i) => (i % 2 ? pfsrd2.entry : pfsrd2.entryFull)(`i${i}`, opts))
+  asked.push(pfsrd2.entryFull('opened', { ...opts, first: true }))
+  const done = await Promise.allSettled(asked)
+  assert.equal(most, AT_ONCE)
+  assert.equal(sent[AT_ONCE], 'opened')
+  assert.equal(sent.length, 51)
+  assert.equal(done.filter((d) => d.status === 'rejected').length, 17)
+  most = 0
+  await Promise.allSettled(Array.from({ length: 40 }, (_, i) => pfsrd2.entry(`j${i}`, opts)))
+  assert.equal(most, AT_ONCE, 'every place was given back')
 })
