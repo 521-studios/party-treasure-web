@@ -4,7 +4,7 @@
 //
 // Lookups take an entry id or a game_id. A released item's ref stores both; pass
 // entryKey(ref), since two entries can share a game_id. (quck)
-import { request, buildHeaders, bodyHash } from './client.js'
+import { ApiError, request, buildHeaders, bodyHash } from './client.js'
 import { getToken } from './token.js'
 import { config } from '../config.js'
 
@@ -17,6 +17,20 @@ function idPath(id) {
 
 // Item content types, shared by the item suggest/trait/facet queries.
 const ITEM_TYPES = ['equipment', 'weapons', 'armor', 'shields']
+
+// GET an entry. An older ref may hold only a game_id, which an item can share with a trait
+// or spell: the API then answers 409 with both. Every row here is an item, so the one
+// candidate that is an item is meant; two items sharing an id stay an error, never a guess. (nchoz)
+async function getEntry(id, suffix, opts) {
+  const get = (i) => request('GET', `/api/pfsrd2/entries/${idPath(i)}${suffix}`, opts)
+  try {
+    return await get(id)
+  } catch (e) {
+    const items = e instanceof ApiError && e.status === 409 ? (e.body?.candidates || []).filter((c) => ITEM_TYPES.includes(c.type)) : []
+    if (items.length !== 1 || !items[0].entry_id) throw e
+    return get(items[0].entry_id)
+  }
+}
 
 export const pfsrd2 = {
   // Autocomplete over items. filters = { traits, category, subcategory } from the
@@ -51,11 +65,10 @@ export const pfsrd2 = {
   },
   // The index row only ({ entry: { name, type, level, ... }, versions }): a cheap
   // lookup for an item's display name, no stat block.
-  entry: (id, opts = {}) => request('GET', `/api/pfsrd2/entries/${idPath(id)}`, opts),
+  entry: (id, opts = {}) => getEntry(id, '', opts),
 
   // Full item/creature entry (with schema_version) for the display library's cards.
-  entryFull: (id, opts = {}) =>
-    request('GET', `/api/pfsrd2/entries/${idPath(id)}/full`, opts),
+  entryFull: (id, opts = {}) => getEntry(id, '/full', opts),
 
   // For the library's applyItemEffect({ post }): a SIGNED raw POST that returns the
   // raw Response (the library reads res.ok/json itself). Same OAC signing as request();

@@ -13,3 +13,26 @@ test('entry GETs the index row, keeping the raw colon in the game id', async () 
   assert.equal(calls[0].opts.method, 'GET')
   assert.match(calls[0].url, /\/api\/pfsrd2\/entries\/Equipment:12%20x$/)
 })
+
+test('a game_id shared by two kinds of record loads the item; two items sharing one is refused (nchoz)', async () => {
+  const shared = {
+    barding: [{ entry_id: 'trait-1', type: 'traits' }, { entry_id: 'item-1', type: 'equipment' }],
+    cane: [{ entry_id: 'item-2', type: 'equipment' }, { entry_id: 'item-3', type: 'weapons' }],
+    spell: [{ entry_id: 's-1', type: 'spells' }, { entry_id: 'f-1', type: 'feats' }],
+  }
+  let calls = []
+  const fetchImpl = async (url) => {
+    calls.push(url)
+    const candidates = shared[url.split('/')[4]]
+    const body = candidates ? { error: 'several entries share this id', candidates } : { url }
+    return { ok: !candidates, status: candidates ? 409 : 200, text: async () => JSON.stringify(body) }
+  }
+  const opts = { tokenProvider: async () => 't', fetchImpl }
+  assert.equal((await pfsrd2.entryFull('barding', opts)).url, '/api/pfsrd2/entries/item-1/full')
+  assert.equal((await pfsrd2.entry('barding', opts)).url, '/api/pfsrd2/entries/item-1')
+  for (const id of ['cane', 'spell']) {
+    calls = []
+    await assert.rejects(pfsrd2.entryFull(id, opts), { status: 409 })
+    assert.equal(calls.length, 1, 'nothing guessed')
+  }
+})
