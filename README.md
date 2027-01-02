@@ -6,10 +6,10 @@ items, coin ledger, identify/trade/split/sell flows. Sibling of
 
 ## Stack
 
-Vite + React 18, `oidc-client-ts` (lets-roll Authorization-Code + PKCE),
+Vite + React 18, `oidc-client-ts` (auth-service Authorization-Code + PKCE),
 `@521studios/pfsrd2-display` for item rendering. Served as static assets from an
-S3 bucket behind the shared CloudFront edge (`party-treasure-cf`, infra-frontend
-bead 848p), which routes `/api/party/*` → party-treasure-api and
+S3 bucket behind the shared CloudFront edge (`party-treasure-cf` in
+infra-frontend), which routes `/api/party/*` → party-treasure-api and
 `/api/pfsrd2/*` → pfsrd2-data-api.
 
 ## Dev
@@ -21,9 +21,7 @@ npm test         # node --test: *.test.js, and *.test.jsx rendered to markup (no
 npm run build
 ```
 
-`npm run dev` authenticates against staging lets-roll and proxies `/api` to
-`party-treasure.staging.521studios.com`. That edge is stood up by bead 848p; until
-it lands, dev has no backend to proxy to.
+`npm run dev` proxies `/api` to `party-treasure.staging.521studios.com`.
 
 ## Auth / API
 
@@ -32,12 +30,10 @@ its SigV4 signature). Bodied requests must carry `x-amz-content-sha256` (OAC doe
 not hash the body). The SPA doesn't call lets-roll: its games and rosters come from
 party-treasure-api. See `src/api/client.js`.
 
-## Status
+## More
 
-Read-only: auth → campaign list → treasure view. Balances for the pool and every
-character, then My items / Party pool / Held by others; clicking a name opens the
-item's ItemCard (masked items show their label only). Later slices: identify, trades, split
-calculator, mark-for-sale/sell, GM release intake + manual entry + settings.
+[`docs/LANE.md`](docs/LANE.md) is the place to start: what runs where, releases, decisions and traps.
+[`CLAUDE.md`](CLAUDE.md) has the layout and how the parts work.
 
 ## Layers
 

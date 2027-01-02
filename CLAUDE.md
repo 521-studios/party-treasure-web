@@ -3,6 +3,9 @@
 Player + GM SPA for party-treasure-api, part of the 521 cluster. Sibling of
 `encounter-builder-web` — mirror its patterns when extending.
 
+New here? [`docs/LANE.md`](docs/LANE.md): what this lane owns, releases and the way back, Devon's
+decisions, traps, and what to check before a merge.
+
 ## Layout
 ```
 party-treasure-web/
@@ -10,7 +13,7 @@ party-treasure-web/
 │   ├── api/            # client.js (/api/party/*, X-Access-Token + OAC body hash),
 │   │                   #   pfsrd2.js (/api/pfsrd2 item lookups), party.js (treasure, games, rosters),
 │   │                   #   token.js, errors.js
-│   ├── auth/oidc.js    # lets-roll Authorization-Code + PKCE (access_token is the bearer)
+│   ├── auth/oidc.js    # auth-service Authorization-Code + PKCE (access_token is the bearer)
 │   ├── components/     # CampaignList (+ StartParty), TreasureView, ItemDetail, MoveCoins, Trades,
 │   │                   #   AddTreasure (GM intake, POST /releases), PartyRules (inline settings),
 │   │                   #   Roster (stub roster + invite link), JoinParty (invite landing),
