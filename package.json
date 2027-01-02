@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@521studios/access": "git+https://github.com/521-studios/access.git#939830840839fb61274dd74b1ed2856336677bec",
-    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#6e687bd6af3a3492b66c3fabb40dd0e5df26a279",
+    "@521studios/pfsrd2-display": "git+https://github.com/521-studios/pfsrd2-display.git#1f6f85e0e38d5908432b64af66fd3387ff702303",
     "@521studios/report-a-problem": "git+https://github.com/521-studios/report-service.git#50ffc321774fd30e42026d9eca2d86ba69abc781",
     "oidc-client-ts": "^3.1.0",
     "react": "^18.3.1",
@@ -22,7 +22,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@vitejs/plugin-react": "^4.3.1",
-    "esbuild": "^0.21.5",
-    "vite": "^5.4.0"
+    "esbuild": "^0.28.2",
+    "vite": "^6.4.6"
   }
 }
