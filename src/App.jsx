@@ -85,6 +85,7 @@ export default function App() {
   }, [])
   const campaign = games?.find((g) => g.id === campaignId) ?? null
   const [email, setEmail] = useState(null) // mine, for the account link
+  const [picture, setPicture] = useState(null) // mine, from the sign-in
   const [imp, setImp] = useState(null) // { sub, email } while impersonating
   const [signedOut, setSignedOut] = useState(false) // landed here from Sign out: say it ended every 521 app
   const [deleted, setDeleted] = useState(null) // { id, name } just deleted: the notice offers Restore
@@ -258,6 +259,7 @@ export default function App() {
         const user = await getUser()
         sub.current = user?.profile.sub
         showEmail(user)
+        setPicture(user?.profile.picture)
         const s = user ? await getImpersonation() : null
         if (s) {
           setImp({ sub: s.sub, email: null })
@@ -277,6 +279,7 @@ export default function App() {
       // Someone else signed in, in another tab: nothing on this page is theirs.
       if (u && sub.current && u.profile.sub !== sub.current) return window.location.reload()
       if (u && !sub.current) showEmail(u)
+      setPicture(u?.profile.picture) // a renewal brings a changed one
       sub.current ??= u?.profile.sub
       setStatus(u ? 'authed' : 'signin')
     })
@@ -293,7 +296,7 @@ export default function App() {
             <button onClick={stopImpersonation}>Stop</button>
           </div>
         ) : null}
-        <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} imp={imp} can={seen.can} onSignOut={() => logout()} />
+        <BrandBand config={config} accountBase={accountBase} campaign={campaign} signedIn={status === 'authed'} email={email} picture={picture} imp={imp} can={seen.can} onSignOut={() => logout()} />
         {renewing ? (
           <p className="renew" role="alert">
             Your sign-in has run out, so changes may not save. Renewing it reloads the page: copy anything you haven’t saved first.{' '}

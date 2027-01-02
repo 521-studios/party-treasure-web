@@ -11,7 +11,7 @@ import { initials } from '../treasure.js'
 // right once signed in, with the Report a problem button between the email and the picture
 // (tpp4w, 521-Design). data-report-hide keeps an email out of a report's picture. accountBase is auth-service's host, or null where there's none.
 // can(name) says which apps this person can see.
-export default function BrandBand({ config, accountBase, campaign, signedIn, email, imp, can, onSignOut }) {
+export default function BrandBand({ config, accountBase, campaign, signedIn, email, picture, imp, can, onSignOut }) {
   const apps = appLinks({ letsRollURL: config.letsRollURL, ebURL: config.ebURL, labURL: config.labURL, rulesURL: config.rulesURL, campaign, can })
   const account = accountLinks({ accountBase, clientId: config.clientId, returnTo: window.location.href })
   return (
@@ -43,7 +43,7 @@ export default function BrandBand({ config, accountBase, campaign, signedIn, ema
             className="account"
             align="right"
             label={`Account menu${email ? ` (${email})` : ''}`}
-            trigger={<span className="avatar account-avatar" aria-hidden="true">{initials(email || '?')[0]}</span>}
+            trigger={<AccountAvatar picture={imp ? null : picture} email={imp ? imp.email : email} />}
           >
             {email ? (
               <p className="menu-head" data-report-hide>
@@ -107,5 +107,15 @@ export function AppRows(props) {
         </li>
       ) : null}
     </ul>
+  )
+}
+
+// The picture auth-service sends (an upload or a Gravatar), or a letter when there's none or it won't load.
+function AccountAvatar({ picture, email }) {
+  const [failed, setFailed] = useState(null)
+  return (
+    <span className="avatar account-avatar" aria-hidden="true">
+      {picture && picture !== failed ? <img src={picture} alt="" data-report-hide onError={() => setFailed(picture)} /> : initials(email || '?')[0]}
+    </span>
   )
 }
