@@ -20,7 +20,7 @@ export const config = {
   // auth-service single sign-on (silent sign-in on load, sign out of every app).
   // On only where the issuer's auth-service has it (sso.md); off until then.
   sso: env.VITE_OIDC_SSO === '1',
-  // The Report a problem button (tpp4w.5.1). Staging only until the whole feature is released.
+  // The Report a problem button (tpp4w.5.1).
   reports: env.VITE_REPORTS === '1',
   build: env.VITE_BUILD || 'dev', // the commit, sent with a report
 }
