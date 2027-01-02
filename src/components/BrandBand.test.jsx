@@ -29,7 +29,7 @@ test('Report a problem: between the email and the account menu, signed in and sw
 test('the open app menu: Your account always, Admin last and only for admins (04mpl.8)', () => {
   const rows = (p) => renderToStaticMarkup(<AppRows apps={[]} {...p} />).replace(/<[^>]*>/g, '|').split('|').filter(Boolean)
   assert.deepEqual(rows({ accountHref: '/a' }), ['Your account'])
-  assert.deepEqual(rows({ apps: [{ name: 'Rules reference', href: '/r' }], accountHref: '/a', adminHref: '/admin' }), ['Rules reference', 'Your account', 'Admin'])
+  assert.deepEqual(rows({ apps: [{ name: 'Rules Reference', href: '/r' }], accountHref: '/a', adminHref: '/admin' }), ['Rules Reference', 'Your account', 'Admin'])
 })
 
 test("the account button shows the sign-in's picture, kept out of a report; acting as someone, their letter (j52f2)", () => {
