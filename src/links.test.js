@@ -11,7 +11,7 @@ test('app switcher: the five apps in order, Party Treasure current', () => {
     ['Encounter Builder', '(Alpha)', 'https://eb'],
     ['Party Treasure', '(Alpha)', '/'],
     ['Monster Lab', '(Alpha)', 'https://lab'],
-    ['Rules reference', '(Beta)', 'https://rules'],
+    ['Rules Reference', '(Beta)', 'https://rules'],
   ])
   assert.equal(rows.filter((r) => r.current).length, 1)
 })
@@ -36,7 +36,7 @@ test('account links point at auth-service /account sections, back to here', () =
 
 test('apps this person can\'t see are left out, this one too; the order stays (04mpl.8)', () => {
   const can = (name) => ['rules-reference', 'lets-roll'].includes(name)
-  assert.deepEqual(appLinks({ ...urls, can }).map((r) => r.name), ["Let's Roll", 'Rules reference'])
+  assert.deepEqual(appLinks({ ...urls, can }).map((r) => r.name), ["Let's Roll", 'Rules Reference'])
   assert.deepEqual(appLinks({ ...urls, can: () => false }), [])
 })
 

@@ -10,7 +10,7 @@ export function appLinks({ letsRollURL, ebURL, labURL, rulesURL, campaign, can }
     { app: 'encounter-builder', name: 'Encounter Builder', tag: '(Alpha)', href: ebURL },
     { app: 'party-treasure', name: 'Party Treasure', tag: '(Alpha)', href: '/', current: true },
     { app: 'monster-lab', name: 'Monster Lab', tag: '(Alpha)', href: labURL },
-    { app: 'rules-reference', name: 'Rules reference', tag: '(Beta)', href: rulesURL },
+    { app: 'rules-reference', name: 'Rules Reference', tag: '(Beta)', href: rulesURL },
   ].filter((a) => a.href && can(a.app))
 }
 
