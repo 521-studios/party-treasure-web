@@ -31,3 +31,11 @@ test('the open app menu: Your account always, Admin last and only for admins (04
   assert.deepEqual(rows({ accountHref: '/a' }), ['Your account'])
   assert.deepEqual(rows({ apps: [{ name: 'Rules reference', href: '/r' }], accountHref: '/a', adminHref: '/admin' }), ['Rules reference', 'Your account', 'Admin'])
 })
+
+test("the account button shows the sign-in's picture, kept out of a report; acting as someone, their letter (j52f2)", () => {
+  const avatar = (props) => renderToStaticMarkup(<BrandBand can={() => true} config={config} accountBase="https://auth" signedIn email="gm@example.com" {...props} />).match(/account-avatar"[^>]*>(.*?)<\/span>/)[1]
+  assert.match(avatar({ picture: 'https://auth/avatars/1.png' }), /^<img src="https:\/\/auth\/avatars\/1.png" alt="" data-report-hide/)
+  assert.equal(avatar({}), 'G')
+  assert.equal(avatar({ picture: 'https://auth/avatars/1.png', imp: { sub: '2', email: 'player@example.com' } }), 'P')
+  assert.equal(avatar({ picture: 'https://auth/avatars/1.png', imp: { sub: '2', email: null } }), '?')
+})
