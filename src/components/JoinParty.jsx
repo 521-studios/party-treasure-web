@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
+import { shutBy } from '../access.js'
 import { ulid } from '../ulid.js'
+
+export const BAD_LINK = 'This invite link no longer works. Ask your GM for a new one.'
 
 // Opened from a GM's invite link (/#join=<token>): shows the party and the
 // characters this player can take (unclaimed ones and their own), or makes a new
 // one. Claiming opens the party (onJoined). The token is only ever sent in bodies.
-export default function JoinParty({ token, onJoined, onCancel }) {
+// closed: Party Treasure isn't open to this player yet, so joining also lets them in.
+// onShut says why it can't: 'bad' (the link), 'refused' or 'failed'.
+export default function JoinParty({ token, closed, onShut, onJoined, onCancel }) {
   const [offer, setOffer] = useState(null) // { party, characters }
   const [error, setError] = useState(null)
   const [name, setName] = useState('')
@@ -23,7 +28,12 @@ export default function JoinParty({ token, onJoined, onCancel }) {
         if (!got.party || !Array.isArray(got.characters)) throw new Error('empty or malformed response from the invite')
         setOffer(got)
       })
-      .catch((e) => alive && setError(e?.status === 404 ? 'This invite link no longer works. Ask your GM for a new one.' : errorMessage(e)))
+      .catch((e) => {
+        if (!alive) return
+        if (e?.status !== 404) return setError(errorMessage(e))
+        if (closed) return onShut('bad')
+        setError(BAD_LINK)
+      })
     return () => {
       alive = false
     }
@@ -36,6 +46,7 @@ export default function JoinParty({ token, onJoined, onCancel }) {
       .claimInvite({ token, ...body })
       .then((r) => onJoined(expectShape(r, 'object', 'the join').party))
       .catch((e) => {
+        if (shutBy(e)) return onShut(shutBy(e))
         setError(errorMessage(e))
         setBusy(false)
       })

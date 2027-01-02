@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { appLinks, accountLinks } from './links.js'
+import { adminLink, appLinks, accountLinks } from './links.js'
 
-const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', labURL: 'https://lab', rulesURL: 'https://rules' }
+const urls = { letsRollURL: 'https://lr', ebURL: 'https://eb', labURL: 'https://lab', rulesURL: 'https://rules', can: () => true }
 
 test('app switcher: the five apps in order, Party Treasure current', () => {
   const rows = appLinks(urls)
@@ -23,8 +23,8 @@ test("in a Let's Roll game, Let's Roll opens that game; a stub party opens its h
 })
 
 test('apps this build has no URL for are left out', () => {
-  assert.deepEqual(appLinks({ letsRollURL: 'https://lr' }).map((r) => r.name), ["Let's Roll", 'Party Treasure'])
-  assert.deepEqual(appLinks({ campaign: { id: '42', name: 'LotR' } }).map((r) => r.name), ['Party Treasure'])
+  assert.deepEqual(appLinks({ letsRollURL: 'https://lr', can: () => true }).map((r) => r.name), ["Let's Roll", 'Party Treasure'])
+  assert.deepEqual(appLinks({ campaign: { id: '42', name: 'LotR' }, can: () => true }).map((r) => r.name), ['Party Treasure'])
 })
 
 test('account links point at auth-service /account sections, back to here', () => {
@@ -32,4 +32,18 @@ test('account links point at auth-service /account sections, back to here', () =
   const base = 'https://auth/account?client_id=pt&return_to=https%3A%2F%2Fpt%2F%3Fcampaign%3D1'
   assert.deepEqual(rows.map((r) => r.href), [base, `${base}#security`, `${base}#tokens`])
   assert.deepEqual(accountLinks({ accountBase: null, clientId: 'pt', returnTo: '/' }), [])
+})
+
+test('apps this person can\'t see are left out, this one too; the order stays (04mpl.8)', () => {
+  const can = (name) => ['rules-reference', 'lets-roll'].includes(name)
+  assert.deepEqual(appLinks({ ...urls, can }).map((r) => r.name), ["Let's Roll", 'Rules reference'])
+  assert.deepEqual(appLinks({ ...urls, can: () => false }), [])
+})
+
+test('Admin: for admins only, not while acting as someone, and only where auth-service is', () => {
+  const can = (n) => n === 'admin'
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: null, can }), 'https://auth/admin')
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: null, can: () => false }), null)
+  assert.equal(adminLink({ accountBase: 'https://auth', imp: { sub: 'x' }, can }), null)
+  assert.equal(adminLink({ accountBase: null, imp: null, can }), null)
 })

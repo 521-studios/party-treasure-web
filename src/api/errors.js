@@ -1,7 +1,10 @@
+import { isNotOpen } from '@521studios/access'
+
 // Prefer the API's specific error reason (ApiError carries the parsed
 // body, e.g. { error: "only the GM can release treasure" }) over the generic
 // "request failed: 400" message. Falls back for non-API errors.
 export function errorMessage(e) {
+  if (isNotOpen(e?.status, e?.body)) return 'Party Treasure isn’t open to this account.'
   // Auth 401/403s (public-api.md §2) put an RFC 6750 code in error and the text in error_description.
   if (e && e.body && typeof e.body === 'object' && (e.body.error_description || e.body.error)) {
     return e.body.error_description || e.body.error

@@ -161,3 +161,13 @@ test('delete, restore and the deleted list hit their paths (5c66)', async () => 
     ['DELETE /parties/S1', 'GET /parties?deleted=true', 'POST /parties/S1/restore'],
   )
 })
+
+test('askAccess POSTs to /access with no body (04mpl.8)', async () => {
+  const calls = []
+  const fetchImpl = async (url, opts) => {
+    calls.push([opts.method, url, opts.body])
+    return { ok: true, status: 200, text: async () => '{"access":"no"}' }
+  }
+  assert.deepEqual(await party.askAccess({ tokenProvider: async () => 't', fetchImpl }), { access: 'no' })
+  assert.deepEqual(calls, [['POST', '/api/party/access', undefined]])
+})

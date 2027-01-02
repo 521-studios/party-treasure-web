@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { access } from '../access.js'
 import { errorMessage, expectShape } from '../api/errors.js'
 import { party } from '../api/party.js'
 import { characterStatus, inviteURL } from '../parties.js'
@@ -137,6 +138,7 @@ export function InviteField({ link }) {
 function InviteLink({ gameID }) {
   const [state, setState] = useState(null) // null loading | { none } | { created_at, expires_at? }
   const [link, setLink] = useState(null)
+  const [openToAll, setOpenToAll] = useState(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -151,6 +153,10 @@ function InviteLink({ gameID }) {
       alive = false
     }
   }, [gameID])
+
+  useEffect(() => {
+    access.openToAll().then(setOpenToAll)
+  }, [])
 
   const make = () => {
     if (!state?.none && !window.confirm('Make a new invite link? The old one stops working.')) return
@@ -194,6 +200,7 @@ function InviteLink({ gameID }) {
   return (
     <div className="invite">
       <h3>Invite link</h3>
+      {openToAll === false ? <p className="muted">Party Treasure isn’t open to everyone yet. Whoever accepts this can usually get into it too.</p> : null}
       {state === null && !error ? <p className="muted">Loading…</p> : null}
       {state?.none ? <p className="muted">No invite link. Make one and send it to your players.</p> : null}
       {state && !state.none && !link ? (

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { RENEWED_KEY, SSO_TRIED_KEY, landing, mayRenew, shouldTrySilent, isNoSession, isSessionEnded, createSessionCheck } from './sso.js'
+import { RENEWED_KEY, SSO_TRIED_KEY, landing, mayRenew, shouldTrySilent, isNoSession, isSessionEnded, createRenewal, createSessionCheck } from './sso.js'
 
 const store = (v) => ({ getItem: (k) => (k === SSO_TRIED_KEY ? v : null) })
 const base = { enabled: true, signedIn: false, path: '/', storage: store(null) }
@@ -143,4 +143,22 @@ test('a refusal of a token that has been replaced since keeps the new one', asyn
   s.user = { ...s.user, refresh_token: 'new' }
   await checking
   assert.deepEqual([s.renewals, s.removed, s.fresh, s.user.refresh_token], [0, 0, 1, 'new'])
+})
+
+test('a forced check refreshes a token that is still new (04mpl.8)', async () => {
+  const s = harness({ expiresIn: 15 * 60 })
+  await s.check()
+  assert.equal(s.refreshes, 0)
+  await s.check(true)
+  assert.equal(s.refreshes, 1)
+})
+
+test('a renewal answers the new token, and throws if there is none (04mpl.8)', async () => {
+  const renew = (after) => {
+    let u = { access_token: 'old' }
+    return createRenewal({ readUser: () => u, check: async (force) => { assert.equal(force, true); u = after } })()
+  }
+  assert.equal(await renew({ access_token: 'new' }), 'new')
+  await assert.rejects(renew({ access_token: 'old' }))
+  await assert.rejects(renew(null)) // signed out meanwhile
 })

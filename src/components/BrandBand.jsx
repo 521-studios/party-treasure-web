@@ -1,16 +1,18 @@
+import { useState } from 'react'
 import { ReportButton } from '@521studios/report-a-problem'
 import '@521studios/report-a-problem/style.css'
 import { callReports } from '../api/reports.js'
 import Menu from './Menu.jsx'
-import { appLinks, accountLinks } from '../links.js'
+import { adminLink, appLinks, accountLinks } from '../links.js'
 import { initials } from '../treasure.js'
 
 // The shared orange band every 521 app carries (okpe, TEAM.md "Design: common patterns"):
 // the app's name, which opens the app switcher, on the left; the account menu on the
 // right once signed in, with the Report a problem button between the email and the picture
 // (tpp4w, 521-Design). data-report-hide keeps an email out of a report's picture. accountBase is auth-service's host, or null where there's none.
-export default function BrandBand({ config, accountBase, campaign, signedIn, email, imp, onSignOut }) {
-  const apps = appLinks({ letsRollURL: config.letsRollURL, ebURL: config.ebURL, labURL: config.labURL, rulesURL: config.rulesURL, campaign })
+// can(name) says which apps this person can see.
+export default function BrandBand({ config, accountBase, campaign, signedIn, email, imp, can, onSignOut }) {
+  const apps = appLinks({ letsRollURL: config.letsRollURL, ebURL: config.ebURL, labURL: config.labURL, rulesURL: config.rulesURL, campaign, can })
   const account = accountLinks({ accountBase, clientId: config.clientId, returnTo: window.location.href })
   return (
     <header className="brand-band">
@@ -23,28 +25,7 @@ export default function BrandBand({ config, accountBase, campaign, signedIn, ema
           </>
         }
       >
-        <ul>
-          {apps.map((a) => (
-            <li key={a.name}>
-              <a href={a.href} aria-current={a.current ? 'page' : undefined}>
-                <span className="check" aria-hidden="true">{a.current ? '✓' : ''}</span>
-                <span>
-                  {a.name}
-                  {a.tag ? <span className="release-tag">&nbsp;{a.tag}</span> : null}
-                  {a.note ? <span className="note">{a.note}</span> : null}
-                </span>
-              </a>
-            </li>
-          ))}
-          {account.length ? (
-            <li className="divided">
-              <a href={account[0].href}>
-                <span className="check" aria-hidden="true" />
-                <span>Your account</span>
-              </a>
-            </li>
-          ) : null}
-        </ul>
+        <AppRows apps={apps} accountHref={account[0]?.href} adminHref={adminLink({ accountBase, imp, can })} />
       </Menu>
       {signedIn ? (
         <div className="band-right">
@@ -89,5 +70,42 @@ export default function BrandBand({ config, accountBase, campaign, signedIn, ema
         </div>
       ) : null}
     </header>
+  )
+}
+
+// Mounted while the menu is open, and keeps the rows it opened with: none moves under the pointer.
+export function AppRows(props) {
+  const [{ apps, accountHref, adminHref }] = useState(props)
+  return (
+    <ul>
+      {apps.map((a) => (
+        <li key={a.name}>
+          <a href={a.href} aria-current={a.current ? 'page' : undefined}>
+            <span className="check" aria-hidden="true">{a.current ? '✓' : ''}</span>
+            <span>
+              {a.name}
+              {a.tag ? <span className="release-tag">&nbsp;{a.tag}</span> : null}
+              {a.note ? <span className="note">{a.note}</span> : null}
+            </span>
+          </a>
+        </li>
+      ))}
+      {accountHref ? (
+        <li className={apps.length ? 'divided' : undefined}>
+          <a href={accountHref}>
+            <span className="check" aria-hidden="true" />
+            <span>Your account</span>
+          </a>
+        </li>
+      ) : null}
+      {adminHref ? (
+        <li>
+          <a href={adminHref}>
+            <span className="check" aria-hidden="true" />
+            <span>Admin</span>
+          </a>
+        </li>
+      ) : null}
+    </ul>
   )
 }

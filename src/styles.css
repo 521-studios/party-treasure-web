@@ -1108,3 +1108,22 @@ html {
     letter-spacing: 0;
   }
 }
+
+/* ── Closed page (04mpl.8): its looks come with @521studios/access ───────── */
+.shut-error {
+  margin: 1rem clamp(16px, 3vw, 40px) 0;
+}
+.sticky-head .access-notice {
+  margin: 0;
+  padding: 0.5rem 20px;
+}
+/* On phones the notice stays in view and the party's bar gives up its place. */
+@media (max-width: 640px) {
+  .sticky-head:has(.access-notice) ~ .app {
+    --title-h: 0px;
+  }
+  .sticky-head:has(.access-notice) ~ .app .title-bar {
+    position: relative; /* its menus are placed from it */
+    top: auto;
+  }
+}

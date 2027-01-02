@@ -3,6 +3,7 @@
 // header is overwritten by the OAC SigV4 signature, so the API reads the token
 // from X-Access-Token (forwarded untouched by the origin-request-policy). This
 // works identically for local dev (Vite proxies /api to the staging edge).
+import { isNotOpen } from '@521studios/access'
 import { config } from '../config.js'
 import { getToken } from './token.js'
 
@@ -42,6 +43,12 @@ async function parseBody(res) {
   }
 }
 
+// Told when the API refuses a change because the app has been closed to this person.
+let notOpen = () => {}
+export function onNotOpen(cb) {
+  notOpen = cb
+}
+
 let changes = 0
 export const underWay = () => changes > 0
 
@@ -51,6 +58,9 @@ export async function request(method, path, options) {
   changes += n
   try {
     return await send(method, path, options)
+  } catch (e) {
+    if (n && isNotOpen(e?.status, e?.body)) notOpen()
+    throw e
   } finally {
     changes -= n
   }

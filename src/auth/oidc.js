@@ -10,7 +10,7 @@
 import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import { config } from '../config.js'
 import { createImpersonation } from './impersonation.js'
-import { RENEWED_KEY, SSO_TRIED_KEY, createSessionCheck, isNoSession, landing, mayRenew, shouldTrySilent } from './sso.js'
+import { RENEWED_KEY, SSO_TRIED_KEY, createRenewal, createSessionCheck, isNoSession, landing, mayRenew, shouldTrySilent } from './sso.js'
 
 if (!config.authority) {
   // Fail loud: a missing authority silently breaks login otherwise.
@@ -80,10 +80,12 @@ export const checkSession = createSessionCheck({
   lock,
 })
 
+export const refreshAccessToken = createRenewal({ readUser, check: checkSession })
+
 let timer
 function scheduleRefresh(u) {
   clearTimeout(timer)
-  if (u?.expires_at) timer = setTimeout(checkSession, Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
+  if (u?.expires_at) timer = setTimeout(() => checkSession(), Math.max(0, u.expires_at * 1000 - Date.now() - 60_000))
 }
 // A refresh that failed but didn't end the session (offline, 5xx): retry, backing off
 // 30 s, 1 min, 2 min … up to 5 min. A refresh that lands resets it.
@@ -91,7 +93,7 @@ let backoff = 30_000
 function scheduleRetry() {
   console.warn(`token refresh failed; retrying in ${backoff / 1000} s`)
   clearTimeout(timer)
-  timer = setTimeout(checkSession, backoff)
+  timer = setTimeout(() => checkSession(), backoff)
   backoff = Math.min(backoff * 2, 5 * 60_000)
 }
 userManager.events.addUserLoaded((u) => {
@@ -138,8 +140,9 @@ export function onUserChange(cb) {
 
 // The current query (e.g. ?campaign=) rides along as OIDC state, so a link
 // opened signed-out lands on the same campaign after sign-in.
-export function login() {
-  return userManager.signinRedirect({ state: window.location.search })
+// switching asks for the password again: without it the same account comes straight back.
+export function login({ switching = false } = {}) {
+  return userManager.signinRedirect({ state: window.location.search, ...(switching ? { prompt: 'login' } : {}) })
 }
 
 // On load with no one signed in: a top-level prompt=none redirect, once per tab.
@@ -231,4 +234,13 @@ export async function getAccessToken() {
   if (impersonation.active()) return (await getImpersonation())?.token ?? null
   const user = await getUser()
   return user ? user.access_token : null
+}
+
+// getAccessToken, but a sign-in that has expired and can't be renewed just now throws: null
+// means signed out.
+export async function knownAccessToken() {
+  const token = await getAccessToken()
+  if (token || !readUser()?.refresh_token) return token
+  if (impersonation.active()) throw new Error('the sign-in has expired') // never our own token in its place
+  return refreshAccessToken()
 }
